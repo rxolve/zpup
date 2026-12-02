@@ -123,7 +123,7 @@ describe('soft shading', () => {
   it('rejects other values with a hint', () => {
     const [issue] = checkScene({ ...scene([ball]), shading: 'smooth' });
     expect(issue?.message).toBe(
-      'scene.shading: expected "flat" or "soft", received "smooth". Use "soft" to shade round things with a gradient, or leave the option out.',
+      'scene.shading: expected "flat", "soft" or "cel", received "smooth". Use "soft" to shade round things with a gradient, "cel" for two tones with a hard edge, or leave the option out.',
     );
   });
 
@@ -173,5 +173,96 @@ describe('soft shading', () => {
     );
     // Not shared through a second level of <use>: WebKit would not redraw it.
     expect(soft.match(/<use /g)).toHaveLength(1);
+  });
+});
+
+describe('cel shading', () => {
+  const ball = dot({ stroke: 60, color: '#e8a865' });
+  const tones = (svg: string) => [...svg.matchAll(/stop-color="(#[0-9a-f]{6})"/g)].map((m) => m[1]);
+
+  it('paints a ball in two tones that meet at one offset', () => {
+    const svg = renderSvg(scene([ball], { shading: 'cel' }));
+    expect(svg).toContain('fill="url(#zc-b-e8a865)"');
+    const stops = [...svg.matchAll(/<stop offset="([\d.]+)" stop-color="(#[0-9a-f]{6})"/g)];
+    expect(stops).toHaveLength(4);
+    // Light up to the edge, dark from it on: no blend in between.
+    expect(stops[1]?.[1]).toBe(stops[2]?.[1]);
+    expect(stops[0]?.[2]).toBe(stops[1]?.[2]);
+    expect(stops[2]?.[2]).toBe(stops[3]?.[2]);
+    expect(new Set(tones(svg)).size).toBe(2);
+  });
+
+  it('keeps its gradients apart from the soft ones of the same color', () => {
+    const soft = renderSvg(scene([ball], { shading: 'soft' }));
+    const cel = renderSvg(scene([ball], { shading: 'cel' }));
+    expect(soft).toContain('id="zs-b-e8a865"');
+    expect(cel).toContain('id="zc-b-e8a865"');
+    expect(cel).not.toContain('zs-');
+  });
+
+  it('paints the side of a cylinder in two tones', () => {
+    const svg = renderSvg(
+      scene([cylinder({ diameter: 40, length: 60, rotate: { x: 90 }, color: '#4a7bd0' })], {
+        shading: 'cel',
+      }),
+    );
+    expect(svg).toMatch(/<linearGradient id="zc-l/);
+    expect(new Set(tones(svg)).size).toBe(2);
+  });
+
+  it('paints a thick line as two strokes: dark and full, then light and narrower', () => {
+    const line = path({ path: [{ x: -30 }, { x: 30 }], stroke: 20, color: '#3366cc' });
+    const svg = renderSvg(scene([line], { shading: 'cel' }));
+    const strokes = [...svg.matchAll(/stroke="(#[0-9a-f]{6})" stroke-width="([\d.]+)"/g)];
+    expect(strokes).toHaveLength(2);
+    expect(Number(strokes[0]?.[2])).toBe(20);
+    expect(Number(strokes[1]?.[2])).toBeLessThan(20);
+  });
+
+  it('works in a turning picture', () => {
+    const svg = renderSpinSvg(scene([ball], { shading: 'cel' }));
+    expect(svg).toContain('<radialGradient id="zc-b-e8a865"');
+  });
+});
+
+describe('outline', () => {
+  const ball = dot({ stroke: 60, color: '#e8a865' });
+  const line = path({ path: [{ x: -30 }, { x: 30 }], stroke: 10, color: '#3366cc' });
+
+  it('is off by default, and 0 is the same as leaving it out', () => {
+    const plain = renderSvg(scene([ball, line]));
+    expect(renderSvg(scene([ball, line], { outline: 0 }))).toBe(plain);
+    expect(renderSvg(scene([ball, line], { outline: 0, outlineColor: 'red' }))).toBe(plain);
+  });
+
+  it('draws every shape once more, wider by the line on each side, under all of them', () => {
+    const plain = renderSvg(scene([ball, line]));
+    const svg = renderSvg(scene([ball, line], { outline: 2, outlineColor: '#201a30' }));
+    const group = /<g fill="#201a30" stroke="#201a30"[^>]*>(.*)<\/g>/.exec(svg);
+    expect(group?.[1]).toContain('r="32"');
+    expect(group?.[1]).toContain('stroke-width="14"');
+    // The picture itself is unchanged and comes after the line.
+    const rest = svg.replace(`${group?.[0]}\n`, '');
+    expect(rest).toBe(plain);
+    expect(svg.indexOf('#201a30')).toBeLessThan(svg.indexOf('#e8a865'));
+  });
+
+  it('grows with zoom, like every other width', () => {
+    const svg = renderSvg(scene([ball], { outline: 2, zoom: 2 }));
+    expect(svg).toContain('r="64"');
+    expect(svg).toContain('fill="#333"');
+  });
+
+  it('rejects a negative width and a color that is not one', () => {
+    const issues = checkScene({ ...scene([ball]), outline: -1, outlineColor: 'inky' });
+    expect(issues.map((i) => i.path)).toEqual(['scene.outline', 'scene.outlineColor']);
+  });
+
+  it('follows the shapes in a turning picture', () => {
+    const plain = renderSpinSvg(scene([ball, line]));
+    const svg = renderSpinSvg(scene([ball, line], { outline: 2, outlineColor: '#201a30' }));
+    const uses = (s: string) => s.match(/<use /g)?.length ?? 0;
+    expect(uses(svg)).toBe(uses(plain) * 2);
+    expect(svg).toMatch(/<g fill="#201a30" stroke="#201a30"[^>]*><use /);
   });
 });

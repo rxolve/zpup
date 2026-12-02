@@ -327,8 +327,19 @@ export interface Scene {
    * How round things are painted. `"flat"` (default) gives each one a single
    * color. `"soft"` shades dots, thick lines and the round surfaces of
    * solids, as if lit from the upper left; flat shapes stay as they are.
+   * `"cel"` shades the same things in two tones with a hard edge between
+   * them, like a print or a cartoon.
    */
-  shading?: 'flat' | 'soft';
+  shading?: 'flat' | 'soft' | 'cel';
+  /**
+   * Width of a line drawn around the picture's silhouette, in scene units.
+   * Default 0 (none). The line follows the outer edge of everything drawn
+   * and shows wherever the background shows between shapes; shapes that
+   * overlap have no line between them.
+   */
+  outline?: number;
+  /** Color of the outline. Default `"#333"`. */
+  outlineColor?: string;
   /**
    * View rotation applied to the whole scene, in degrees. For example
    * `{ x: -15 }` looks down on the scene from slightly above.

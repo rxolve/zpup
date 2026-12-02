@@ -28,7 +28,7 @@ export interface DotItem {
   readonly y: number;
   readonly radius: number;
   readonly color: string;
-  /** How soft shading paints it; renderers use it only when the frame's `shading` is `"soft"`. */
+  /** How soft shading paints it; renderers use it when the frame's `shading` is `"soft"` or `"cel"`. */
   readonly soft: SoftKind | undefined;
   /** Depth of the dot's center; larger is closer. */
   readonly depth: number;
@@ -43,7 +43,7 @@ export interface PathItem {
   /** Stroke width in pixels; 0 means no outline. Strokes have round caps and joins. */
   readonly stroke: number;
   readonly fill: boolean;
-  /** How soft shading paints it; renderers use it only when the frame's `shading` is `"soft"`. */
+  /** How soft shading paints it; renderers use it when the frame's `shading` is `"soft"` or `"cel"`. */
   readonly soft: SoftKind | undefined;
   /** Mean depth of the outline; larger is closer. */
   readonly depth: number;
@@ -62,8 +62,10 @@ export interface Frame {
   readonly height: number;
   readonly background: string | undefined;
   readonly title: string | undefined;
-  /** Whether round things are painted flat or with a gradient. */
-  readonly shading: 'flat' | 'soft';
+  /** Whether round things are painted flat, with a gradient or in two tones. */
+  readonly shading: 'flat' | 'soft' | 'cel';
+  /** The line around the picture's silhouette, its width in pixels; undefined for none. */
+  readonly outline: { readonly width: number; readonly color: string } | undefined;
   readonly items: readonly DrawItem[];
 }
 
@@ -86,6 +88,7 @@ export function compileNormalized(s: NormalizedScene, rotate: Vec3 = s.rotate): 
     background: s.background,
     title: s.title,
     shading: s.shading,
+    outline: s.outline > 0 ? { width: s.outline * s.zoom, color: s.outlineColor } : undefined,
     items: joinPieces(pieces, order),
   };
 }

@@ -488,7 +488,13 @@ function spinToSvg(s: NormalizedScene, o: ResolvedSpinOptions, epochs: readonly 
   const ref = (i: number, side: Side) => `${PREFIX}${i}${side === 'back' ? 'b' : ''}`;
   const drawn = new Set<string>();
   const defs: string[] = [];
-  const gradients = s.shading === 'soft' ? new Gradients() : undefined;
+  const cel = s.shading === 'cel';
+  const gradients = s.shading === 'flat' ? undefined : new Gradients(cel);
+  // The line around the silhouette: each piece once more in the line's
+  // color, wider by the line on each side, placed under every paint order.
+  const ink = s.outline > 0 ? s.outline * s.zoom : 0;
+  const inkRef = (i: number) => `${PREFIX}${i}o`;
+  const inked = new Set<number>();
   const paint = (color: string, soft: SoftKind | undefined) =>
     escapeXml(gradients ? gradients.paint(color, soft) : color);
   /**
@@ -523,6 +529,11 @@ function spinToSvg(s: NormalizedScene, o: ResolvedSpinOptions, epochs: readonly 
         frames.map((g) => n(g.start.y)),
       );
       const animate = cx.animate + cy.animate;
+      if (ink > 0) {
+        const circle = `<circle id="${inkRef(i)}" cx="${cx.start}" cy="${cy.start}" r="${n(piece.stroke / 2 + ink)}"`;
+        defs.push(animate === '' ? `${circle}/>` : `${circle}>${animate}</circle>`);
+        inked.add(i);
+      }
       for (const side of sides) {
         const color = paint(sideColor(piece, side), 'ball');
         const circle = `<circle id="${ref(i, side)}" cx="${cx.start}" cy="${cy.start}" r="${n(piece.stroke / 2)}" fill="${color}"`;
@@ -554,9 +565,18 @@ function spinToSvg(s: NormalizedScene, o: ResolvedSpinOptions, epochs: readonly 
           : `<path d="${d.start}"${attributes}>${d.animate}${extra}</path>`;
       // A thick line with nothing filled is a tube, painted as several
       // strokes of the same line (see `tubeLayers`).
+      if (ink > 0) {
+        const attributes = `${piece.fill ? '' : ' fill="none"'} stroke-width="${n(piece.stroke + 2 * ink)}"`;
+        defs.push(
+          d.animate === ''
+            ? `<path id="${inkRef(i)}" d="${d.start}"${attributes}/>`
+            : `<path id="${inkRef(i)}" d="${d.start}"${attributes}>${d.animate}</path>`,
+        );
+        inked.add(i);
+      }
       const tube = gradients !== undefined && !piece.fill && piece.stroke > 0 && !piece.soft;
       for (const side of sides) {
-        const layers = tube ? tubeLayers(sideColor(piece, side)) : undefined;
+        const layers = tube ? tubeLayers(sideColor(piece, side), cel) : undefined;
         if (layers) {
           const strokes = layers.map((layer) => {
             const by = (-layer.shift * piece.stroke) / Math.SQRT2;
@@ -632,10 +652,19 @@ function spinToSvg(s: NormalizedScene, o: ResolvedSpinOptions, epochs: readonly 
   const exact = epochs.some((e) => !Number.isInteger(e.start));
   const time = (step: number) => formatNumber(step / SPIN_STEPS, exact ? 6 : 5);
   const body = groups.map(({ intervals, order, sides }) => {
-    const uses = order
-      .filter((i) => sides[i] !== 'hidden' && drawn.has(ref(i, sides[i] as Side)))
-      .map((i) => `<use href="#${ref(i, sides[i] as Side)}"/>`)
+    const painted = order.filter(
+      (i) => sides[i] !== 'hidden' && drawn.has(ref(i, sides[i] as Side)),
+    );
+    const under = painted
+      .filter((i) => inked.has(i))
+      .map((i) => `<use href="#${inkRef(i)}"/>`)
       .join('');
+    const inkColor = escapeXml(s.outlineColor);
+    const uses =
+      (under === ''
+        ? ''
+        : `<g fill="${inkColor}" stroke="${inkColor}" stroke-linecap="round" stroke-linejoin="round">${under}</g>`) +
+      painted.map((i) => `<use href="#${ref(i, sides[i] as Side)}"/>`).join('');
     if (groups.length === 1) return `<g>${uses}</g>`;
     const keyTimes: string[] = [];
     const values: string[] = [];

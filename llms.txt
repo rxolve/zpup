@@ -29,7 +29,7 @@ renderSpinSvg(scene, options?)     // -> "<svg ...>" that turns the scene foreve
   - `rotate.x > 0`: the bottom (+y) side moves toward the viewer. `scene.rotate = { x: -15 }` looks down from above.
 - Vectors are objects with optional keys: `{ x: 10 }`, `{ y: -5, z: 2 }`, `{}`. Arrays such as `[1, 2, 3]` are rejected.
 - Node transform order: scale, then rotate, then translate. Children inherit the parent's transform.
-- Projection is orthographic. There is no perspective and no light you can move; `shading: "soft"` on the scene shades round things as if lit from the upper left.
+- Projection is orthographic. There is no perspective and no light you can move; `shading: "soft"` on the scene shades round things as if lit from the upper left, and `shading: "cel"` does the same in two tones. `outline` draws a line around the outside of everything drawn, not between shapes that overlap.
 - Unknown options are errors (this catches typos such as `colour`).
 - Scene JSON may be written without any whitespace; indentation and line breaks are optional.
 
@@ -42,7 +42,9 @@ renderSpinSvg(scene, options?)     // -> "<svg ...>" that turns the scene foreve
   zoom?: number,          // default 1
   background?: string,    // CSS color; default transparent
   title?: string,         // accessible title
-  shading?: "flat" | "soft", // default "flat"; "soft" shades dots, thick lines and round solids, lit from the upper left
+  shading?: "flat" | "soft" | "cel", // default "flat"; "soft" shades dots, thick lines and round solids, lit from the upper left; "cel" does it in two tones with a hard edge
+  outline?: number,       // default 0; width of a line around the silhouette of the whole picture, in scene units
+  outlineColor?: string,  // CSS color; default "#333"
   rotate?: { x?, y?, z? },// view rotation in degrees
   children: Node[],       // required (may be [])
 }

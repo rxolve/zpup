@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+Two options for the look of a picture. Both are off by default, and a scene without them draws exactly as before.
+
+- `shading: "cel"` on the scene: dots, thick lines and the round surfaces of solids are painted in two tones with a hard edge between them, lit from the upper left like `"soft"`. It reads as a print or a cartoon where `"soft"` reads as clay.
+- `outline` on the scene, with `outlineColor` (default `"#333"`): a line of that width around the silhouette of the picture. It is drawn under everything, so it shows around the outside and wherever the background shows between shapes, and not between shapes that overlap. Small pictures read better against a busy background with it.
+- Both work in still and turning pictures. A turning picture with an outline holds each shape twice and is about twice the size: the lighthouse goes from 129 KB to 256 KB.
+- A `Frame` has a new field, `outline` (its width in pixels and its color, or undefined), and its `shading` can be `"cel"`.
+
 ## 1.0.1
 
 Only the words changed; the library draws as in 1.0.0.

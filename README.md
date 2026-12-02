@@ -166,6 +166,25 @@ The light belongs to the picture, not to the scene: it stays in the upper left w
 
 Shapes of the same color that cut into each other look like one shape when flat. With soft shading each has its own highlight, so the seam shows, and in a turning picture the moment one passes in front of the other shows too. Keep such shapes just touching, or leave the shading flat.
 
+### Cel shading and an outline
+
+`shading: "cel"` shades the same things as `"soft"`, in two tones with a hard edge between them: a light side toward the upper left and a dark side away from it. `outline` draws a line around the silhouette of the whole picture, in `outlineColor` (default `"#333"`).
+
+```ts
+renderSvg({
+  width: 120,
+  height: 120,
+  shading: 'cel',
+  outline: 2,
+  outlineColor: '#2b2233',
+  children: [dot({ stroke: 80, color: '#e62' })],
+});
+```
+
+The two go together for a look like a print or a picture book, and each works alone. The outline is every shape drawn once more in the line's color, wider by the line on each side, under all of them. So it shows around the outside and wherever the background shows between shapes, and there is no line between shapes that overlap. Its width is in scene units and grows with `zoom`. A picture a few dozen pixels across stays readable on a busy background with a line of about one pixel; thin parts that sit close together, such as ribs, run into one dark mass if the line is wider than the gap between them.
+
+What was said about seams under soft shading holds for cel shading too.
+
 ### Faces that turn away
 
 A flat shape takes `backface`, as in Zdog: `true` (the default) draws it from both sides, `false` leaves it out while its front (its local +z side) faces away, and a color paints its back in that color.

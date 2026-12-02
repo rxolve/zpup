@@ -53,7 +53,10 @@ export interface NormalizedScene {
   readonly zoom: number;
   readonly background: string | undefined;
   readonly title: string | undefined;
-  readonly shading: 'flat' | 'soft';
+  readonly shading: 'flat' | 'soft' | 'cel';
+  /** Width of the silhouette line in scene units; 0 for none. */
+  readonly outline: number;
+  readonly outlineColor: string;
   readonly rotate: Vec3;
   readonly children: readonly NormalizedNode[];
 }
@@ -247,6 +250,8 @@ const SCENE_KEYS = [
   'background',
   'title',
   'shading',
+  'outline',
+  'outlineColor',
   'rotate',
   'children',
 ];
@@ -1044,19 +1049,25 @@ export function normalize(input: unknown): { scene?: NormalizedScene; issues: Va
     if (typeof input.title === 'string') title = input.title;
     else c.report([...path, 'title'], undefined, 'a string', input.title);
   }
-  let shading: 'flat' | 'soft' = 'flat';
+  let shading: 'flat' | 'soft' | 'cel' = 'flat';
   if (input.shading !== undefined) {
-    if (input.shading === 'flat' || input.shading === 'soft') shading = input.shading;
+    if (input.shading === 'flat' || input.shading === 'soft' || input.shading === 'cel')
+      shading = input.shading;
     else {
       c.report(
         [...path, 'shading'],
         undefined,
-        '"flat" or "soft"',
+        '"flat", "soft" or "cel"',
         input.shading,
-        'Use "soft" to shade round things with a gradient, or leave the option out.',
+        'Use "soft" to shade round things with a gradient, "cel" for two tones with a hard edge, or leave the option out.',
       );
     }
   }
+  const outline =
+    input.outline === undefined
+      ? 0
+      : readNumber(c, input, 'outline', path, undefined, { min: 0, example: '1.5' });
+  const outlineColor = readColor(c, input, 'outlineColor', path, undefined) ?? '#333';
   const rotate =
     input.rotate === undefined
       ? ZERO
@@ -1076,7 +1087,18 @@ export function normalize(input: unknown): { scene?: NormalizedScene; issues: Va
     return { issues: c.issues };
   }
   return {
-    scene: { width, height, zoom, background, title, shading, rotate, children },
+    scene: {
+      width,
+      height,
+      zoom,
+      background,
+      title,
+      shading,
+      outline: outline ?? 0,
+      outlineColor,
+      rotate,
+      children,
+    },
     issues: c.issues,
   };
 }

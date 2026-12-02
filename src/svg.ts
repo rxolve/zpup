@@ -58,8 +58,23 @@ export function frameToSvg(frame: Frame, options: SvgOptions = {}): string {
   if (frame.background !== undefined) {
     lines.push(`<rect width="100%" height="100%" fill="${escapeXml(frame.background)}"/>`);
   }
-  const gradients = frame.shading === 'soft' ? new Gradients() : undefined;
-  const items = frame.items.map((item) => itemToSvg(item, n, gradients));
+  const cel = frame.shading === 'cel';
+  const gradients = frame.shading === 'flat' ? undefined : new Gradients(cel);
+  const items = frame.items.map((item) => itemToSvg(item, n, gradients, cel));
+  const outline = frame.outline;
+  if (outline) {
+    // Every shape once more in the line's color, wider by the line on each
+    // side and under all of them: what shows is the edge of the silhouette.
+    const ink = escapeXml(outline.color);
+    const under = frame.items.map((item) =>
+      item.kind === 'dot'
+        ? `<circle cx="${n(item.x)}" cy="${n(item.y)}" r="${n(item.radius + outline.width)}"/>`
+        : `<path d="${item.commands.map((c) => commandToSvg(c, n)).join('')}"${item.fill ? '' : ' fill="none"'} stroke-width="${n(item.stroke + 2 * outline.width)}"/>`,
+    );
+    items.unshift(
+      `<g fill="${ink}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round">${under.join('')}</g>`,
+    );
+  }
   const defs = gradients?.defs() ?? [];
   if (defs.length > 0) lines.push('<defs>', ...defs, '</defs>');
   lines.push(...items, '</svg>');
@@ -135,6 +150,7 @@ function itemToSvg(
   item: DrawItem,
   n: (value: number) => string,
   gradients: Gradients | undefined,
+  cel: boolean,
 ): string {
   const color = escapeXml(gradients ? gradients.paint(item.color, item.soft) : item.color);
   if (item.kind === 'dot') {
@@ -144,7 +160,7 @@ function itemToSvg(
   // A thick line with nothing filled is a tube.
   const layers =
     gradients && !item.fill && item.stroke > 0 && item.soft === undefined
-      ? tubeLayers(item.color)
+      ? tubeLayers(item.color, cel)
       : undefined;
   if (layers) {
     const strokes = layers.map((layer) => {
