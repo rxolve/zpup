@@ -1,0 +1,47 @@
+{
+  "name": "@zpup/motion",
+  "version": "0.1.0",
+  "description": "Move a Zpup scene: change a few values to make a pose, and get the scenes between two poses.",
+  "license": "MIT",
+  "author": "rxolve",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rxolve/zpup.git",
+    "directory": "motion"
+  },
+  "homepage": "https://github.com/rxolve/zpup/tree/main/motion#readme",
+  "bugs": {
+    "url": "https://github.com/rxolve/zpup/issues"
+  },
+  "keywords": [
+    "zpup",
+    "svg",
+    "3d",
+    "animation",
+    "pose",
+    "tween"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepublishOnly": "pnpm run build"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

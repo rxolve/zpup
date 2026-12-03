@@ -1,12 +1,30 @@
 /**
- * Edits to a scene the server already has, so a model can move one shape
- * without sending the whole scene again. A change names a place with the same
- * path the errors use ("children[2].color") and says what to do there.
+ * Edits to a scene, so that a pose is a short list of what differs and not a
+ * second copy of the whole scene. A change names a place with the same path
+ * the errors use ("children[2].color") and says what to do there.
  */
 
+// In every browser and in Node since 17. Declared here because the build
+// takes neither the DOM's typings nor Node's.
+declare const structuredClone: <T>(value: T) => T;
+
+/** One edit to a scene. */
 export interface Change {
+  /**
+   * What to do at `path`. `set` puts `value` there, `remove` takes what is
+   * there away, `insert` puts `value` into a list before the item at `path`,
+   * `append` adds `value` to the end of the list at `path`, and `copy` adds a
+   * copy of the shape at `path` to the end of its list, with the fields of
+   * `value` put over it.
+   */
   op: 'set' | 'remove' | 'insert' | 'append' | 'copy';
+  /**
+   * The place: `children[2].color` as in the errors, the JSON Pointer form
+   * `/children/2/color`, or `#roof.color` to start at the shape whose id is
+   * `roof`.
+   */
   path: string;
+  /** Needed by `set`, `insert` and `append`. For `copy`, an object with what differs. */
   value?: unknown;
 }
 
@@ -15,7 +33,7 @@ type Container = Record<string, unknown> | unknown[];
 
 const UNSAFE = new Set(['__proto__', 'constructor', 'prototype']);
 
-/** Thrown with a message the model can act on. */
+/** Thrown by {@link applyChanges}, with a message that says which change is wrong and what is there. */
 export class ChangeError extends Error {}
 
 /**
@@ -218,9 +236,11 @@ function applyOne(root: Container, change: Change): void {
 /**
  * Applies the changes in order to a copy of the scene and returns the copy.
  * Later changes see the earlier ones, so after a remove the items behind it
- * have moved down by one.
+ * have moved down by one. The result is not checked: a change can make a
+ * scene invalid, and `renderSvg` or `checkScene` says so.
+ * @throws {ChangeError} when a change cannot be applied. The scene passed in is never changed.
  */
-export function applyChanges(scene: unknown, changes: readonly Change[]): unknown {
+export function applyChanges<T>(scene: T, changes: readonly Change[]): T {
   const copy = structuredClone(scene) as Container;
   for (const [i, change] of changes.entries()) {
     try {
@@ -230,5 +250,5 @@ export function applyChanges(scene: unknown, changes: readonly Change[]): unknow
       throw e;
     }
   }
-  return copy;
+  return copy as T;
 }

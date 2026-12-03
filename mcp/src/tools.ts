@@ -16,7 +16,7 @@ import {
   type ValidationIssue,
   ZpupValidationError,
 } from '@zpup/core';
-import { applyChanges, type Change, ChangeError } from './changes.ts';
+import { applyChanges, type Change, ChangeError } from '@zpup/motion';
 import { svgToExactPng, svgToPng } from './png.ts';
 import { readReference } from './reference.ts';
 

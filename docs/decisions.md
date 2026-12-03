@@ -272,6 +272,14 @@ A flipbook also jumps from frame to frame, while the keyframed version moves smo
 
 **Possible size reduction, not done.** The `<use>` lists are about a quarter of the file (722 references for the pup). Adjacent epochs usually differ by one swapped pair, so one sequence of references that contains every epoch's order as a subsequence (a common supersequence) would need only about 75 references for the pup. Each reference that is not always visible would then need its own visibility animation, roughly 100 bytes each, so the raw saving would be around 6 KB and the gzipped saving smaller, since the repeated lists compress well. Not worth the extra complexity yet.
 
+## Packages
+
+**What can be done by writing a scene is not added to the scene format.** (settled in approach)
+A scene is data, and the renderer cannot know which node types and options a scene will use. Whatever the format can express is therefore in the code every caller loads, and no bundler can drop it. A function a caller imports by name is different: one that is not imported is left out. So a feature goes into the format only when a picture cannot be drawn without it. What only produces or reads scenes (poses, the scenes between two poses, placing, measuring) is a function, in a package of its own beside `@zpup/core`. Such a package returns ordinary scenes, so there stays one scene format and what a model has to learn does not grow with the packages.
+
+**`@zpup/motion` works on scenes as data and does not import the library.** (may improve; the package is 0.x)
+It holds `applyChanges`, which was in the MCP server, and `interpolateScenes`. Neither needs the renderer: a pose is a changed copy of a scene, and a scene between two poses is their values blended. What it knows of the format is the meaning of a value that is left out (a transform, a stroke, a color), which 1.x keeps. Angles blend as plain numbers and not by the shortest way around, so that a rotation from 0 to 360 is a full turn and a pose says exactly what it asks for. What cannot be blended switches at the halfway point and is not an error, because poses that hide a part or swap a color are ordinary. The result is not validated here. `renderSvg` already does that, and checking twice would bring the validator into a package that is otherwise a few hundred lines.
+
 ## Tooling
 
 - **pnpm**: already installed here and runs cleanly on the local Node version, where npm prints an unsupported-engine warning.

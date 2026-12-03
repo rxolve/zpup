@@ -1,12 +1,13 @@
-# Publishes what is not yet published: @zpup/core and @zpup/mcp to npm, then
-# the MCP server's entry to the MCP Registry. It runs when a tag starting with
-# "v" or "mcp-v" is pushed, or by hand from the Actions tab.
+# Publishes what is not yet published: @zpup/core, @zpup/motion and @zpup/mcp
+# to npm, then the MCP server's entry to the MCP Registry. It runs when a tag
+# starting with "v", "motion-v" or "mcp-v" is pushed, or by hand from the
+# Actions tab.
 #
 # Each step first checks whether its version is already out, so the workflow
 # can be run again after a failure and a tag for one package does not
 # republish the other.
 #
-# There are no tokens. npm accepts the publish because both packages name this
+# There are no tokens. npm accepts the publish because every package names this
 # file as a trusted publisher (package settings on npmjs.com, "Trusted
 # Publisher"), and the MCP Registry accepts it because the workflow runs in
 # the rxolve/zpup repository. Renaming this file breaks the first of those.
@@ -17,7 +18,7 @@ name: Release
 
 on:
   push:
-    tags: ["v*", "mcp-v*"]
+    tags: ["v*", "motion-v*", "mcp-v*"]
   workflow_dispatch:
 
 permissions:
@@ -45,7 +46,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      # Builds the library first, then the server.
+      # Builds the library first, then @zpup/motion, then the server.
       - run: pnpm --dir mcp run build
 
       - name: Check that the versions agree
@@ -70,6 +71,18 @@ jobs:
           pnpm pack --pack-destination "$RUNNER_TEMP/pack"
           npm publish "$RUNNER_TEMP/pack/zpup-core-$version.tgz" --access public
 
+      # Before the server, which depends on it.
+      - name: Publish @zpup/motion
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./motion/package.json').version")
+          if [ "$(npm view "@zpup/motion@$version" version 2>/dev/null || true)" = "$version" ]; then
+            echo "@zpup/motion $version is already on npm"
+            exit 0
+          fi
+          pnpm --dir motion pack --pack-destination "$RUNNER_TEMP/pack"
+          npm publish "$RUNNER_TEMP/pack/zpup-motion-$version.tgz" --access public
+
       - name: Publish @zpup/mcp
         run: |
           set -euo pipefail
@@ -78,7 +91,7 @@ jobs:
             echo "@zpup/mcp $version is already on npm"
             exit 0
           fi
-          # Packing with pnpm writes the library's version in place of "workspace:^".
+          # Packing with pnpm writes the other packages' versions in place of "workspace:^".
           pnpm --dir mcp pack --pack-destination "$RUNNER_TEMP/pack"
           npm publish "$RUNNER_TEMP/pack/zpup-mcp-$version.tgz" --access public
 

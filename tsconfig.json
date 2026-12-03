@@ -16,7 +16,10 @@
     "isolatedModules": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "paths": { "@zpup/core": ["./src/index.ts"] }
+    "paths": {
+      "@zpup/core": ["./src/index.ts"],
+      "@zpup/motion": ["./motion/src/index.ts"]
+    }
   },
   "include": [
     "src",
@@ -25,6 +28,8 @@
     "bench",
     "mcp/src",
     "mcp/test",
+    "motion/src",
+    "motion/test",
     "playground/build.ts",
     "vitest.config.ts"
   ],
