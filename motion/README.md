@@ -1,8 +1,17 @@
 # @zpup/motion
 
-Moves a [Zpup](https://github.com/rxolve/zpup) scene. A scene is plain data, so a pose is the scene with a few values changed, and a move is the scenes between two poses, each drawn with `renderSvg`. This package has the functions for those two steps.
+Moves a [Zpup](https://github.com/rxolve/zpup) scene. A scene is plain data, so a pose is the scene with a few values changed, and a move is the scenes between two poses, each drawn with `renderSvg`. This package has the functions for those two steps, and four ways to put a move on a page.
 
-It reads a scene and returns a scene. It does not draw, keeps no clock and has no dependencies, so it runs wherever the scene does: in a browser as the page plays, or in a script that draws frames beforehand.
+| to                                           | use                                         |
+| -------------------------------------------- | ------------------------------------------- |
+| make a pose                                  | `applyChanges`                              |
+| get the scene between poses                  | `interpolateScenes`, `sceneAt`, the easings |
+| write a move as one SVG file that plays      | `renderMotionSvg`                           |
+| draw several poses onto one sheet            | `renderSpritesSvg`                          |
+| style or move one part of a picture with CSS | `splitLayers`, `renderLayersSvg`            |
+| draw a scene again and again in a page       | `mount`                                     |
+
+The first two rows read a scene and return a scene. They do not draw and keep no clock, so they run wherever the scene does. The rest call `renderSvg` of `@zpup/core`, which is a peer dependency. Only `mount` needs a page.
 
 **0.x: experimental.** Names and behavior may change before 1.0.
 
@@ -114,11 +123,137 @@ An easing takes how far along in time and returns how far along in the move. Pas
 | `easeInOut` | Starts and ends slowly: from rest to rest.               |
 | `overshoot` | Goes about a tenth past the end and settles back: a hop. |
 
+## A file that plays by itself
+
+```ts
+import { easeInOut, renderMotionSvg } from '@zpup/motion';
+
+const inhale = applyChanges(figure, [{ op: 'set', path: '#body.stroke', value: 33 }]);
+const breathing = renderMotionSvg([figure, inhale], { duration: 3, ease: easeInOut });
+```
+
+`renderMotionSvg` returns one SVG document that plays with no script: in a page, in an `<img>` and in a README. It takes the poses as a list, spaced evenly as in `sceneAt`, or a function that gives the scene at `t` from 0 to 1 for a move that is not a blend of poses.
+
+```ts
+// Three waves in a round. A function can also set what does not blend, such as `visible` for a blink.
+const waves = renderMotionSvg(
+  (t) =>
+    applyChanges(figure, [
+      { op: 'set', path: '#arm.rotate', value: { z: -90 + 30 * Math.sin(6 * Math.PI * t) } },
+    ]),
+  { duration: 2 },
+);
+```
+
+| option     | default                        | what it sets                                                                                                                   |
+| ---------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `duration` | `1`                            | Seconds one round takes.                                                                                                       |
+| `steps`    | 12 for each second, at least 2 | How many times the scene is drawn after the start, from 1 to 1000.                                                             |
+| `loop`     | `true`                         | `true` plays without end, and a list goes on from its last scene to its first. `false` plays once and stays on the last scene. |
+| `ease`     | none                           | Shapes each step from one scene of a list to the next. A function gets `t` as it is.                                           |
+
+The options of `renderSvg` (`precision`, `nodeIds`) are passed on.
+
+The scene is drawn at `steps` + 1 times, and the file moves every shape in a straight line from each drawing to the next. A drawing that lies on the line between its neighbors is left out, so a slow move costs little however many steps it has. A move that is written several times, as for the layers of a soft tube and the copies in an outline, is written once. A scene that does not move gives exactly what `renderSvg` gives.
+
+What it costs: the pup of the examples wagging its tail for four seconds, with soft shading and an outline, is 25.5 KB (4.1 KB gzipped). One still picture of it is 9 KB, and its 48 drawings as whole pictures are 431 KB.
+
+Some things cannot move between two drawings, and happen at a drawing instead:
+
+- **A shape that comes or goes**, such as a part with `visible: false` or the face of a box that turns away. It appears at the first drawing that has it. One that goes stays as it was until the next drawing.
+- **A shape that passes in front of another.** The order switches at a drawing.
+- **The paint of soft and cel shading.** One gradient cannot be moved into another, so the paint switches while the outline of the shape goes on moving.
+
+More `steps` make these moments shorter. For a still scene that only turns, `renderSpinSvg` of `@zpup/core` draws every frame whole, which is exact and larger.
+
+The file cannot ask for `prefers-reduced-motion`, because SMIL has no media queries. A page that honors it shows the still picture to those who ask:
+
+```html
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="figure.svg" />
+  <img src="breathing.svg" alt="A figure breathing" />
+</picture>
+```
+
+Where nothing plays the file, as in a PNG made from it, it shows its first scene.
+
+## Sprites on one sheet
+
+```ts
+import { renderSpritesSvg } from '@zpup/motion';
+
+const sheet = renderSpritesSvg({ stand: figure, wave: waving, left: swing[0] });
+```
+
+Every scene becomes a `<symbol>` with its name as id, drawn once in a grid. The sheet is SVG, so a sprite is sharp at any size. There are three ways to show one:
+
+```html
+<!-- The sheet is a file, and the page wants one sprite of it. Give the image the size of the scene. -->
+<img src="sheet.svg#wave-view" width="100" height="100" alt="" />
+
+<!-- The same as a background. -->
+<div style="width: 100px; height: 100px; background: url(sheet.svg#wave-view) 0 0 / 100% 100%"></div>
+
+<!-- The sheet is in the page, hidden, and the page draws from it. -->
+<svg width="100" height="100"><use href="#wave" /></svg>
+```
+
+Hide a sheet that is in the page by giving it no size (`position: absolute; width: 0; height: 0`), not with `display: none`. Chrome does not paint the gradients of soft and cel shading from a sheet that is not displayed.
+
+The cells are as large as the largest scene and go from left to right, then down. `columns` sets how many are in a row, and the default is the square root of the number of scenes, rounded up. A smaller scene sits in the middle of its cell. The background and the title of a scene are left out, and a gradient that several scenes use is written once.
+
+A name starts with a letter or `_` and has only letters, digits, `_` and `-`, so that it can be an id.
+
+## A picture in layers
+
+```ts
+import { renderLayersSvg, splitLayers } from '@zpup/motion';
+
+const [rest, arm] = splitLayers(figure, ['arm']);
+const svg = renderLayersSvg({ rest, arm: { ...arm, outline: 2 } });
+```
+
+```css
+[data-layer="arm"] {
+  transform-box: fill-box;
+  transform-origin: top;
+  animation: swing 1s ease-in-out infinite alternate;
+}
+```
+
+`splitLayers(scene, ids)` returns the scene without the named nodes, then one scene for each id with that node alone. Each is drawn from the same view and the node stays where it was, because the groups it sits in are kept with their `translate`, `rotate` and `scale`. A named node inside another named node is drawn in its own scene only.
+
+`renderLayersSvg(layers)` draws scenes of one size into one document, each in a `<g>` with its name in `data-layer`, the first at the bottom. A rule then fades, moves or hides a layer as a whole, and each scene has its own `outline` and `shading`. The size, the title and the background are the first scene's.
+
+**Layers hide each other by their order, not by depth.** Split a tail from a body and draw it second, and the tail is in front of the body from every side. So this fits what is in front anyway, or apart: a character over its ground, a hand over a table, a badge. The same goes for an outline: each layer has its own, and it shows over the layers below.
+
+## A picture that is drawn again and again
+
+```ts
+import { mount, sceneAt } from '@zpup/motion';
+
+const picture = mount(document.querySelector('#stage')!, renderSvg(figure));
+
+function frame(now: number) {
+  picture.update(renderSvg(sceneAt(swing, now / 800, { loop: true })));
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+```
+
+`mount(target, svg)` adds the picture to the end of `target` as an `<svg>` element and returns a handle. `update(svg)` changes that element into the next picture by setting the attributes that differ, and `remove()` takes it out. It takes what `renderSvg` and `renderLayersSvg` return.
+
+The reason to use it is that the elements stay. With `innerHTML` every frame makes new ones, so a hover ends, a listener on a shape is gone and a CSS transition or animation starts over. It is not about speed: for the pup of the examples, 22 elements, an update takes 0.03 ms and `innerHTML` 0.05 ms in Chrome with the layout, and drawing the scene takes 0.08 ms.
+
+Elements are matched by their place: the n-th shape of one picture becomes the n-th shape of the next. When a part moves in front of another, the two elements swap what they show. So a listener belongs on the `<svg>`, which is `picture.element`, or on a layer of `renderLayersSvg`, which stays one element. With `nodeIds: true` each shape says in `data-node` which node it draws now.
+
+`update` throws a `SyntaxError` for text that is not a picture of this library and leaves the page as it was.
+
 ## Not here
 
-- Drawing. `renderSvg` from `@zpup/core` draws each scene.
 - A clock. The caller decides what `t` is, from `requestAnimationFrame`, a frame counter or a slider.
 - Matching shapes between scenes that have different shapes. Poses made as changes to one scene always match.
+- Depth between layers, and listeners that follow a node through a change of order. Both need the picture to be one list of shapes, which is what `renderSvg` draws.
 
 ## License
 
