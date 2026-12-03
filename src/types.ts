@@ -36,7 +36,7 @@ export interface RotationInput {
 
 /** Options shared by every node. */
 export interface NodeBase {
-  /** Optional name. Used in error messages; not emitted in the SVG. */
+  /** Optional name. Used in error messages, and written into the SVG only with the `nodeIds` option. */
   id?: string;
   /** Position relative to the parent. Default `{ x: 0, y: 0, z: 0 }`. */
   translate?: VectorInput;
