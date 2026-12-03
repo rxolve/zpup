@@ -19,6 +19,8 @@ renderSpinSvg(scene, options?)     // -> "<svg ...>" that turns the scene foreve
 
 `renderSvg`, `renderSpinSvg` and `compileScene` throw `ZpupValidationError` on an invalid scene or option. Its `message` lists every problem; `issues` has `{ path, pathSegments, expected, received, hint, detail, message }` for each (`detail` is `message` without the path).
 
+`renderSvg` options: `precision?` (integer 0..10, default 2: decimals kept in coordinates) and `nodeIds?` (boolean, default false). With `nodeIds: true` every drawn element gets a `data-node` attribute: the ids of the nodes it sits in and its own, outermost first, separated by spaces (`data-node="head smile"`). `[data-node~="head"]` then selects everything drawn for the node `head`, nested nodes included. Elements whose nodes have no id get no attribute. Use ids without spaces with it. Each item of a `Frame` has the same list as `nodePath`. `renderSpinSvg` has no `nodeIds`.
+
 ## Conventions
 
 - Axes: x right, y down, z toward the viewer. Origin = center of the image.
@@ -54,7 +56,7 @@ The scene itself takes no `translate`. To move everything, put the children in o
 
 ## Nodes
 
-Every node: `type` (required), `id?` (string, shown in errors), `translate?`, `rotate?`, `scale?` (number or `{ x?, y?, z? }`, missing axes = 1), `visible?` (default true), `children?`.
+Every node: `type` (required), `id?` (string, shown in errors and, with the `nodeIds` option, written into the SVG),`translate?`, `rotate?`, `scale?` (number or `{ x?, y?, z? }`, missing axes = 1), `visible?` (default true), `children?`.
 
 Every shape (all types except `group`): `color?` (hex, `rgb()`, or a CSS color name; default `"#333"`), `stroke?` (width >= 0, default 1, round caps and joins), `fill?` (boolean, default false; fills with `color`).
 

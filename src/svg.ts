@@ -17,6 +17,14 @@ export interface SvgOptions {
    * smaller files. Default 2.
    */
   precision?: number;
+  /**
+   * Writes on every drawn element a `data-node` attribute with the ids of the
+   * node it belongs to and of the nodes that one sits in, outermost first,
+   * separated by spaces. `[data-node~="cat"]` then selects everything drawn
+   * for the node with the id `cat`, whatever is nested in it included. An
+   * element whose nodes have no id gets no attribute. Default false.
+   */
+  nodeIds?: boolean;
 }
 
 /**
@@ -60,16 +68,19 @@ export function frameToSvg(frame: Frame, options: SvgOptions = {}): string {
   }
   const cel = frame.shading === 'cel';
   const gradients = frame.shading === 'flat' ? undefined : new Gradients(cel);
-  const items = frame.items.map((item) => itemToSvg(item, n, gradients, cel));
+  const mark = options.nodeIds === true ? nodeAttribute : () => '';
+  const items = frame.items.map((item) => itemToSvg(item, n, gradients, cel, mark(item)));
   const outline = frame.outline;
   if (outline) {
     // Every shape once more in the line's color, wider by the line on each
     // side and under all of them: what shows is the edge of the silhouette.
+    // Each copy carries its node too, so that a rule hiding or moving a node
+    // takes its part of the line along.
     const ink = escapeXml(outline.color);
     const under = frame.items.map((item) =>
       item.kind === 'dot'
-        ? `<circle cx="${n(item.x)}" cy="${n(item.y)}" r="${n(item.radius + outline.width)}"/>`
-        : `<path d="${item.commands.map((c) => commandToSvg(c, n)).join('')}"${item.fill ? '' : ' fill="none"'} stroke-width="${n(item.stroke + 2 * outline.width)}"/>`,
+        ? `<circle cx="${n(item.x)}" cy="${n(item.y)}" r="${n(item.radius + outline.width)}"${mark(item)}/>`
+        : `<path d="${item.commands.map((c) => commandToSvg(c, n)).join('')}"${item.fill ? '' : ' fill="none"'} stroke-width="${n(item.stroke + 2 * outline.width)}"${mark(item)}/>`,
     );
     items.unshift(
       `<g fill="${ink}" stroke="${ink}" stroke-linecap="round" stroke-linejoin="round">${under.join('')}</g>`,
@@ -81,7 +92,12 @@ export function frameToSvg(frame: Frame, options: SvgOptions = {}): string {
   return `${lines.join('\n')}\n`;
 }
 
-const SVG_OPTION_KEYS = ['precision'] as const;
+/** The `data-node` attribute of an item, with a leading space, or nothing when its nodes have no id. */
+function nodeAttribute(item: DrawItem): string {
+  return item.nodePath.length === 0 ? '' : ` data-node="${escapeXml(item.nodePath.join(' '))}"`;
+}
+
+const SVG_OPTION_KEYS = ['precision', 'nodeIds'] as const;
 
 /** Problems with SVG options, in the same form as scene issues (paths such as `options.precision`). */
 function svgOptionIssues(options: unknown): ValidationIssue[] {
@@ -143,6 +159,22 @@ function svgOptionIssues(options: unknown): ValidationIssue[] {
       }),
     );
   }
+  const nodeIds = o.nodeIds;
+  if (nodeIds !== undefined && typeof nodeIds !== 'boolean') {
+    const expected = 'true or false';
+    const received = describe(nodeIds);
+    const hint =
+      nodeIds === 'true' || nodeIds === 'false' ? `Remove the quotes: ${nodeIds}.` : undefined;
+    issues.push(
+      makeIssue({
+        pathSegments: ['options', 'nodeIds'],
+        expected,
+        received,
+        hint,
+        detail: `expected ${expected}, received ${received}.${hint ? ` ${hint}` : ''}`,
+      }),
+    );
+  }
   return issues;
 }
 
@@ -151,10 +183,11 @@ function itemToSvg(
   n: (value: number) => string,
   gradients: Gradients | undefined,
   cel: boolean,
+  node: string,
 ): string {
   const color = escapeXml(gradients ? gradients.paint(item.color, item.soft) : item.color);
   if (item.kind === 'dot') {
-    return `<circle cx="${n(item.x)}" cy="${n(item.y)}" r="${n(item.radius)}" fill="${color}"/>`;
+    return `<circle cx="${n(item.x)}" cy="${n(item.y)}" r="${n(item.radius)}" fill="${color}"${node}/>`;
   }
   const d = item.commands.map((c) => commandToSvg(c, n)).join('');
   // A thick line with nothing filled is a tube.
@@ -168,14 +201,14 @@ function itemToSvg(
       const move = layer.shift === 0 ? '' : ` transform="translate(${n(by)} ${n(by)})"`;
       return `<path d="${d}" stroke="${escapeXml(layer.color)}" stroke-width="${n(layer.width * item.stroke)}"${move}/>`;
     });
-    return `<g fill="none" stroke-linecap="round" stroke-linejoin="round">${strokes.join('')}</g>`;
+    return `<g fill="none" stroke-linecap="round" stroke-linejoin="round"${node}>${strokes.join('')}</g>`;
   }
   const fill = item.fill ? color : 'none';
   const stroke =
     item.stroke > 0
       ? ` stroke="${color}" stroke-width="${n(item.stroke)}" stroke-linecap="round" stroke-linejoin="round"`
       : '';
-  return `<path d="${d}" fill="${fill}"${stroke}/>`;
+  return `<path d="${d}" fill="${fill}"${stroke}${node}/>`;
 }
 
 function commandToSvg(c: PathCommand, n: (value: number) => string): string {
