@@ -54,7 +54,7 @@ Not built: a canvas renderer and framework bindings. `compileScene` returns the 
 npm install @zpup/core
 ```
 
-Zpup is ESM-only and has no runtime dependencies. It is built for ES2022 and tested on Node 24; it uses no Node APIs, so it also runs in browsers. Bundled and minified, the whole library is 75 KB (27 KB gzipped), and `renderSvg` alone is 55 KB (20 KB gzipped).
+Zpup is ESM-only and has no runtime dependencies. It is built for ES2022 and tested on Node 24; it uses no Node APIs, so it also runs in browsers. Bundled and minified, the whole library is 79 KB (28 KB gzipped), and `renderSvg` alone is 59 KB (21 KB gzipped). A test keeps the second number under 60 KB.
 
 ## Usage
 
@@ -305,7 +305,7 @@ Limits:
 - Only a constant-speed turn about one axis. Nothing else moves, and there is no interaction or pausing.
 - It does not respect `prefers-reduced-motion`; SMIL cannot query it. A page that cares can show the still picture instead with a `<picture>` element and a `(prefers-reduced-motion: reduce)` media query.
 - Outlines are drawn one segment at a time, so a translucent color shows darker spots where the segments meet.
-- File size grows quickly with the number of pieces: every piece is listed once per change of paint order, and those changes grow with the number of overlapping pairs. The turning pup is 43 KB, 6 KB gzipped; the turning lighthouse is 129 KB, 24 KB gzipped. A still picture of either is 2 to 6 KB. Lower `keyframes` and `precision` make it smaller.
+- File size grows quickly with the number of pieces: every piece is listed once per change of paint order, and those changes grow with the number of overlapping pairs. The turning pup is 43 KB, 6 KB gzipped; the turning lighthouse is 129 KB, 24 KB gzipped. A still picture of either is 2 to 6 KB. Lower `keyframes` and `precision` make it smaller. For a scene of solids that do not pass in front of each other, `renderMotionSvg` of [`@zpup/motion`](motion/README.md#a-scene-that-only-turns) writes the same turn in a smaller file: 74 KB for the lighthouse.
 
 See [docs/decisions.md](docs/decisions.md#turning-animation) for how it works.
 

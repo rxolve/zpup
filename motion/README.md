@@ -164,7 +164,37 @@ Some things cannot move between two drawings, and happen at a drawing instead:
 - **A shape that passes in front of another.** The order switches at a drawing.
 - **The paint of soft and cel shading.** One gradient cannot be moved into another, so the paint switches while the outline of the shape goes on moving.
 
-More `steps` make these moments shorter. For a still scene that only turns, `renderSpinSvg` of `@zpup/core` draws every frame whole, which is exact and larger.
+More `steps` make these moments shorter.
+
+### A scene that only turns
+
+Two functions write a turn. `renderSpinSvg` of `@zpup/core` is made for it, and `renderMotionSvg` takes it as one more move:
+
+```ts
+import { renderSpinSvg } from '@zpup/core';
+import { renderMotionSvg } from '@zpup/motion';
+
+const made = renderSpinSvg(scene, { duration: 8 });
+
+const general = renderMotionSvg(
+  (t) => ({ ...scene, rotate: { ...scene.rotate, y: (scene.rotate?.y ?? 0) + 360 * t } }),
+  { duration: 8, steps: 36 },
+);
+```
+
+Both draw the scene every 10 degrees and move each shape in a straight line in between. They differ in when one shape passes in front of another: `renderSpinSvg` looks for that moment every half degree and switches there, and `renderMotionSvg` switches at its next drawing. Paused at 60 moments in Chrome and compared with `renderSvg` at the same angle, drawn at twice the size, these are the pixels that differ by more than 40 of 255 in a channel:
+
+| scene             | `renderSpinSvg` | median | worst | `renderMotionSvg` | median | worst |
+| ----------------- | --------------- | ------ | ----- | ----------------- | ------ | ----- |
+| pup               | 42.4 KB         | 136    | 424   | 40.1 KB           | 146    | 3,089 |
+| pup, soft shading | 86.1 KB         | 185    | 463   | 54.2 KB           | 201    | 3,888 |
+| robot             | 221.0 KB        | 398    | 930   | 143.8 KB          | 449    | 6,669 |
+| lighthouse        | 129.4 KB        | 127    | 240   | 73.7 KB           | 104    | 287   |
+
+The pup is 230,400 pixels at that size and the other two 288,000.
+
+- For solids that do not pass each other, such as the lighthouse, `renderMotionSvg` gives the same turn in a smaller file.
+- For a figure whose parts pass in front of each other, `renderSpinSvg` is the one that does not show a part on the wrong side for a moment. More `steps` help less than they would seem to: with 72 the worst moment of the pup is 665 pixels against 69.
 
 The file cannot ask for `prefers-reduced-motion`, because SMIL has no media queries. A page that honors it shows the still picture to those who ask:
 
