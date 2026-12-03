@@ -56,7 +56,7 @@ The scene itself takes no `translate`. To move everything, put the children in o
 
 ## Nodes
 
-Every node: `type` (required), `id?` (string, shown in errors and, with the `nodeIds` option, written into the SVG),`translate?`, `rotate?`, `scale?` (number or `{ x?, y?, z? }`, missing axes = 1), `visible?` (default true), `children?`.
+Every node: `type` (required), `id?` (string, shown in errors and, with the `nodeIds` option, written into the SVG), `translate?`, `rotate?`, `scale?` (number or `{ x?, y?, z? }`, missing axes = 1), `visible?` (default true), `children?`.
 
 Every shape (all types except `group`): `color?` (hex, `rgb()`, or a CSS color name; default `"#333"`), `stroke?` (width >= 0, default 1, round caps and joins), `fill?` (boolean, default false; fills with `color`).
 
