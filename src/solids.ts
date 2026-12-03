@@ -1,5 +1,6 @@
 /**
- * Geometry of the solids (box, pyramid, cylinder, cone, hemisphere).
+ * Geometry of the solids (box, pyramid, cylinder, cone, hemisphere) and of
+ * the ellipsoid, which takes the same way through the renderer.
  *
  * A solid becomes several filled faces. Flat faces (box and pyramid sides,
  * round ends)
@@ -13,10 +14,12 @@
 import { insideColor, shadeColor } from './color.ts';
 import { ellipseGeometry, type PathGeometry, type Segment, transformGeometry } from './geometry.ts';
 import {
+  compose,
   cross,
   dot,
   invert,
   length,
+  localMatrix,
   type Matrix,
   transformNormal,
   transformPoint,
@@ -24,12 +27,12 @@ import {
 } from './math.ts';
 import { type SoftKind, sideKind } from './shading.ts';
 
-export type SolidKind = 'box' | 'pyramid' | 'cylinder' | 'cone' | 'hemisphere';
+export type SolidKind = 'box' | 'pyramid' | 'cylinder' | 'cone' | 'hemisphere' | 'ellipsoid';
 
 /** A solid after validation. Sizes are in local units. */
 export interface NormalizedSolid {
   readonly kind: SolidKind;
-  /** Box and pyramid. */
+  /** Box, pyramid and ellipsoid. */
   readonly width: number;
   readonly height: number;
   readonly depth: number;
@@ -62,6 +65,7 @@ export const FACE_KEYS: Readonly<Record<SolidKind, readonly string[]>> = {
   cylinder: ['frontFace', 'backface'],
   cone: ['frontFace', 'backface'],
   hemisphere: ['backface'],
+  ellipsoid: [],
 };
 
 /**
@@ -70,7 +74,8 @@ export const FACE_KEYS: Readonly<Record<SolidKind, readonly string[]>> = {
  * local space.
  */
 export interface Surface {
-  readonly kind: 'cylinder' | 'cone' | 'hemisphere';
+  /** An ellipsoid is a ball of radius 1 here: its sizes are part of `inverse`. */
+  readonly kind: 'cylinder' | 'cone' | 'hemisphere' | 'ellipsoid';
   readonly radius: number;
   readonly length: number;
   /** Cone only: the radius of its far end. 0 is a point. */
@@ -354,6 +359,27 @@ export function solidFaces(s: NormalizedSolid, world: Matrix, model: Matrix): So
         round(dome(r, view, open), Z),
         ...flat('backface', disc(r, 0), minusZ),
       ];
+    case 'ellipsoid': {
+      // An ellipsoid is a ball of radius 1 with its sizes as one more scale.
+      const origin: Vec3 = { x: 0, y: 0, z: 0 };
+      const half: Vec3 = { x: s.width / 2, y: s.height / 2, z: s.depth / 2 };
+      const unit = compose(world, localMatrix(origin, origin, half));
+      const back = invert(unit);
+      return [
+        {
+          body,
+          geometry: transformGeometry(unit, ballContour(unit)),
+          color: s.color,
+          layer: 0,
+          backfacing: false,
+          // One with no thickness is a flat sheet, which the depth sorter knows.
+          surface: back && { kind: s.kind, radius: 1, length: 0, tipRadius: 0, inverse: back },
+          viewDependent: true,
+          soft: 'ball',
+          wall: undefined,
+        },
+      ];
+    }
   }
 }
 
@@ -443,6 +469,19 @@ function solidBody(s: NormalizedSolid, world: Matrix): SolidBody {
           const gz = dot(n, ez);
           return dot(n, center) - r * (gz <= 0 ? Math.hypot(gx, gy, gz) : Math.hypot(gx, gy));
         },
+      };
+    case 'ellipsoid':
+      // No flat faces. It reaches as far in a direction as a ball does in
+      // that direction stretched by its sizes.
+      return {
+        planes: [],
+        support: (n) =>
+          dot(n, center) -
+          Math.hypot(
+            (s.width / 2) * dot(n, ex),
+            (s.height / 2) * dot(n, ey),
+            (s.depth / 2) * dot(n, ez),
+          ),
       };
   }
 }
@@ -769,6 +808,53 @@ function dome(r: number, view: Vec3, open: boolean): PathGeometry {
 }
 
 /**
+ * The contour of the ball of radius 1 around the origin, as it is seen when
+ * `unit` takes it to the screen: the great circle whose points are drawn on
+ * the edge of the ball's picture, which is an ellipse. In local space.
+ *
+ * The circle is the same from wherever it starts, and the path's points have
+ * to move steadily as the view turns. So it starts at the points that go to
+ * `S (1, 0)` and `S (0, 1)` on screen, where `S` is the one matrix without a
+ * turn in it that takes a circle to that ellipse.
+ *
+ * Commands: M C C C C Z.
+ */
+function ballContour(unit: Matrix): PathGeometry {
+  // A point's x and y on screen are its dot products with these two.
+  const r0: Vec3 = { x: unit[0], y: unit[1], z: unit[2] };
+  const r1: Vec3 = { x: unit[3], y: unit[4], z: unit[5] };
+  // S squared is [[p, q], [q, r]].
+  const p = dot(r0, r0);
+  const q = dot(r0, r1);
+  const r = dot(r1, r1);
+  const size = p + r;
+  const root = Math.sqrt(Math.max(0, p * r - q * q));
+  const mix = (f: number, g: number, by: number): Vec3 =>
+    by > 0
+      ? {
+          x: (f * r0.x + g * r1.x) / by,
+          y: (f * r0.y + g * r1.y) / by,
+          z: (f * r0.z + g * r1.z) / by,
+        }
+      : { x: 0, y: 0, z: 0 };
+  let a: Vec3;
+  let b: Vec3;
+  if (root > 1e-9 * size) {
+    // S is ([[p, q], [q, r]] + root) / t. The two rows, weighed by a column
+    // of its inverse, give the point that the same column of S is the picture of.
+    const t = Math.sqrt(size + 2 * root);
+    a = mix(r + root, -q, t * root);
+    b = mix(-q, p + root, t * root);
+  } else {
+    // Seen edge-on, a ball with no thickness is a line. The path runs along
+    // it and back, through the middle of the ball.
+    a = mix(p, q, size ** 1.5);
+    b = mix(q, r, size ** 1.5);
+  }
+  return closeAt(a, arc({ x: 0, y: 0, z: 0 }, a, b, 1, 0, 2 * Math.PI, 4));
+}
+
+/**
  * Depth of a solid's front surface at a screen point, or undefined when the
  * line of sight misses the solid. The line of sight is followed in the
  * solid's local space, where the solid has its plain shape.
@@ -805,7 +891,13 @@ export function surfaceDepth(s: Surface, x: number, y: number): number | undefin
       2 * (px * dx + py * dy + pz * dz),
       px * px + py * py + pz * pz - r * r,
     );
-    slabbed = linear(pz, dz, 0, Number.POSITIVE_INFINITY);
+    // A hemisphere is the half of the ball above its base.
+    slabbed = linear(
+      pz,
+      dz,
+      s.kind === 'hemisphere' ? 0 : Number.NEGATIVE_INFINITY,
+      Number.POSITIVE_INFINITY,
+    );
   }
   if (!slabbed) return undefined;
   if (s.back) {

@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { renderSpinSvg, renderSvg, type Scene } from '../src/index.ts';
 import { cactus } from './cactus.ts';
 import { cake } from './cake.ts';
+import { chick3 } from './chick.ts';
 import { lighthouse } from './lighthouse.ts';
 import { open } from './open.ts';
 import { pots } from './pots.ts';
@@ -45,6 +46,7 @@ const outputs: [string, string][] = [
   ['./roofs.svg', renderSvg(roofs)],
   ['./open.svg', renderSvg(open)],
   ['./pots.svg', renderSvg(pots)],
+  ['./chick.svg', renderSvg(chick3)],
 ];
 for (const [name, svg] of outputs) {
   const out = new URL(name, import.meta.url);

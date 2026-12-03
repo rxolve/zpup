@@ -143,6 +143,20 @@ A flat detail on a round wall (a door on a tower) can be partly in front of the 
 - A cone or hemisphere seen exactly along its axis is a plain disc: without lighting there is nothing else to show.
 - Not new, but seen while testing: a curved `path` lying exactly in the plane of view (a mug handle with no tilt) has its two halves trade places hundreds of times per turn. Both halves are one color, so nothing changes on screen, but it adds paint-order changes to the animation.
 
+## The ellipsoid
+
+**`ellipsoid` is a node of its own, and a `dot` stays round.** (settled)
+A dot is a point with a stroke, and a stroke scales by one factor (see "Stroke width scales with the node"), so a dot is a circle under any `scale`. That is what a scene has meant since 1.0 and it does not change. It leaves no way to draw an egg, or a ball that is squashed when it lands: two hemispheres have a seam and two shades, and a thick line has round ends but a straight middle. By the rule under "Packages" a thing goes into the format when a picture cannot be drawn without it, and this is one. It added 2.0 KB to a bundle that imports `renderSvg` (0.6 KB gzipped).
+
+Its sizes are `width`, `height` and `depth`, as on a box, or one `diameter`, as on an ellipse. It has no `stroke`. A stroke around its outline would make it larger than its sizes by a margin that is not an ellipsoid, and an eye placed by those sizes would then be inside it. It has no faces, so it has no face options and no `shade`: it is one `color`, like a dot, and `shading` on the scene shades it as a ball.
+
+**It is a ball of radius 1 under one more transform.** (settled in approach)
+The sizes are a scale put in front of the node's own transform, and everything is worked out for the ball. Its outline is the picture of one great circle, the one whose points lie on the edge as seen (four curves, `M C C C C Z`, at every view). Its depth at a screen point is the sphere's, found by following the line of sight back into the ball's space, as for the round solids. So it is exact under any transform, a parent's uneven scale above a rotation included, and it sorts against details placed on it by its real surface.
+
+A circle can start anywhere, and the turning animation moves each point of a path in a straight line between keyframes, so where it starts matters. The outline on screen is an ellipse, and one matrix without a turn in it takes a circle to that ellipse: the symmetric square root of the projection times its transpose. The path starts where that matrix puts the circle's start. Its points then move as little as the outline does, and a sphere's do not move at all, so a sphere in a turning picture is not animated.
+
+A flat one (a size of 0) seen edge-on has no outline. The path then runs along the line it is seen as and back.
+
 ## Projection
 
 **Orthographic only; no perspective and no lighting.** (settled)

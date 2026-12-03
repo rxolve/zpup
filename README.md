@@ -104,7 +104,7 @@ const above = renderSvg({ ...scene, rotate: { x: -62, y: 24 } });
 
 - **Axes:** x right, y down, z toward the viewer. The origin is the center of the image.
 - **Angles:** degrees. Positive `rotate.z` turns clockwise on screen.
-- **Nodes:** `group`, `dot`, `path`, `ellipse`, `rect`, `polygon`, and the solids `box`, `cylinder`, `cone` and `hemisphere`. Every node takes `translate`, `rotate`, `scale`, `visible` and `children`; children inherit their parent's transform.
+- **Nodes:** `group`, `dot`, `ellipsoid`, `path`, `ellipse`, `rect`, `polygon`, and the solids `box`, `pyramid`, `cylinder`, `cone` and `hemisphere`. Every node takes `translate`, `rotate`, `scale`, `visible` and `children`; children inherit their parent's transform.
 - **Shapes:** `color` (hex, `rgb()` and other CSS functions, or one of the CSS color names; a misspelled name is an error), `stroke` (round-capped width; thick strokes give volume) and `fill`.
 - **Solids:** `box`, `pyramid`, `cylinder`, `cone` and `hemisphere`, always filled. One `color` is enough: each face gets a fixed lighter or darker version of it by the direction it faces in the scene, so a box does not collapse into a flat hexagon. Face options such as `topFace` or `frontFace` set a face's exact color, or leave the face out with `false`. As in Zdog, cylinders, cones and hemispheres point along z; `rotate: { x: 90 }` stands them up. A box and a pyramid stand upright as they are.
 - **Errors:** an invalid scene or option throws a `ZpupValidationError` that lists every problem with its path, what was expected and how to fix it. Each issue has the path as a string (`path`) and as keys and indices (`pathSegments`), and the message with (`message`) and without (`detail`) the path in front. `checkScene(scene)` returns the same list without throwing. `checkSceneWarnings(scene)` lists things that are valid but probably unintended, such as angles in radians, shapes placed outside the image, or shapes of different colors that pass through each other.
@@ -149,9 +149,24 @@ hemisphere({ diameter: 76, rotate: { x: -90 }, color: '#6fb1c4', backface: false
 
 Solids are depth-sorted like everything else, against each other and against flat shapes. Rest one solid on a flat face of another; solids that cut into each other cannot be drawn correctly.
 
+### Ellipsoids
+
+A `dot` is a ball, and it stays one: `scale` moves it and sizes it but never flattens it. An `ellipsoid` is a ball with a `width`, a `height` and a `depth` of its own, for an egg, a bean or a pebble, and it does follow `scale`. So a soft body can be squashed and stretched by scaling the group it is in ([scene](examples/chick.ts)):
+
+![A chick crouching, standing and jumping: one body squashed and stretched by scale](examples/chick.svg)
+
+```ts
+import { ellipsoid, group } from '@zpup/core';
+
+const body = ellipsoid({ width: 60, height: 76, depth: 60, color: '#f6c64f' }); // an egg
+group({ scale: { x: 1.2, y: 0.7, z: 1.2 }, children: [body] }); // crouching
+```
+
+An ellipsoid is exactly as large as its sizes say. It takes one `color` and no `stroke`, and one `diameter` in place of the three sizes makes it a sphere. It is sorted by its real surface: an eye placed just outside it shows, and one placed inside it does not.
+
 ### Soft shading
 
-By default every shape has one flat color. `shading: "soft"` on the scene shades round things from their color, as if lit from the upper left: dots and the round surfaces of solids (the side of a cylinder or cone, the dome of a hemisphere) with a gradient, and thick lines as tubes. Flat shapes and lines stay as they are.
+By default every shape has one flat color. `shading: "soft"` on the scene shades round things from their color, as if lit from the upper left: dots, ellipsoids and the round surfaces of solids (the side of a cylinder or cone, the dome of a hemisphere) with a gradient, and thick lines as tubes. Flat shapes and lines stay as they are.
 
 ```ts
 renderSvg({

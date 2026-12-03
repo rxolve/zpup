@@ -294,6 +294,30 @@ export interface HemisphereNode extends SolidBase {
   backface?: string | false;
 }
 
+/**
+ * A ball with a size of its own along each axis, centered on the origin: an
+ * egg, a bean, a pebble. Give it `width` (along x), `height` (along y) and
+ * `depth` (along z), or one `diameter` for a sphere.
+ *
+ * Unlike a `dot`, which stays round, it follows `scale`, its own and that of
+ * the groups it is in: scaling it along one axis squashes or stretches it.
+ * It is exactly as large as its sizes say, with no outline added, and it is
+ * painted in `color` at every point, like a dot.
+ */
+export interface EllipsoidNode extends NodeBase {
+  type: 'ellipsoid';
+  /** A CSS color. Default `"#333"`. */
+  color?: string;
+  /** Diameter of a sphere. Use this or `width`, `height` and `depth`. */
+  diameter?: number;
+  /** Size along x. Use with `height` and `depth`, instead of `diameter`. */
+  width?: number;
+  /** Size along y. Use with `width` and `depth`, instead of `diameter`. */
+  height?: number;
+  /** Size along z. Use with `width` and `height`, instead of `diameter`. */
+  depth?: number;
+}
+
 /** Any node that can appear in a scene tree. */
 export type Node =
   | GroupNode
@@ -306,7 +330,8 @@ export type Node =
   | PyramidNode
   | CylinderNode
   | ConeNode
-  | HemisphereNode;
+  | HemisphereNode
+  | EllipsoidNode;
 
 /** The `type` values a node can have. */
 export type NodeType = Node['type'];
