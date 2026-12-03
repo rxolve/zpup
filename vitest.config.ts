@@ -10,6 +10,7 @@ export default defineConfig({
       '@zpup/motion': fileURLToPath(new URL('./motion/src/index.ts', import.meta.url)),
       '@zpup/inspect': fileURLToPath(new URL('./inspect/src/index.ts', import.meta.url)),
       '@zpup/kit': fileURLToPath(new URL('./kit/src/index.ts', import.meta.url)),
+      '@zpup/text': fileURLToPath(new URL('./text/src/index.ts', import.meta.url)),
     },
   },
 });

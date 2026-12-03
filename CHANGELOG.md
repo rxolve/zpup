@@ -2,12 +2,13 @@
 
 ## Unreleased
 
-A new node and a way to find a node's shapes in the picture. A scene that was valid draws exactly as before.
+A new node, a way to find a node's shapes in the picture, and the scene format as a JSON Schema file. A scene that was valid draws exactly as before.
 
 - `ellipsoid`: a ball with a `width`, a `height` and a `depth` of its own, or one `diameter`. An egg, a bean, a pebble. Unlike a `dot`, which stays round, it follows `scale`, so scaling it or the group it is in squashes and stretches it. It is exactly as large as its sizes and takes one `color` and no `stroke`. Soft and cel shading paint it as a ball, it turns in `renderSpinSvg`, and it is sorted by its real surface against what is placed on it. The helper is `ellipsoid(options)` and the type is `EllipsoidNode`. A bundle that imports `renderSvg` grows by 2.0 KB (0.6 KB gzipped).
 - Messages that list the node types now include `"ellipsoid"`, and `"egg"`, `"ovoid"` and `"spheroid"` as a `type` are answered with it.
 - `nodeIds: true` in the options of `renderSvg` and `frameToSvg`: every drawn element gets a `data-node` attribute with the ids of the nodes it sits in and its own, outermost first, separated by spaces. `[data-node~="cat"]` then selects everything drawn for the node `cat`, whatever is nested in it included, so a page can style it, move it or tell what was clicked. The outline's copy of each shape carries it too.
 - Each item of a `Frame` has a new field, `nodePath`, with the same ids as a list. `nodeId` is as before.
+- `schema.json`: the scene format as a JSON Schema (draft 2020-12), in the package as `@zpup/core/schema.json` and at the root of the repository. It accepts every scene `checkScene` accepts, and refuses all it refuses but a word that is not a CSS color name and a pyramid's `ridge` longer than its `width`. A test compares the two on about 9,000 scenes. No code of the library reads the file, so a bundle that imports `renderSvg` is the size it was.
 
 ## 1.1.0
 

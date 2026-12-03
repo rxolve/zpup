@@ -20,7 +20,8 @@
       "@zpup/core": ["./src/index.ts"],
       "@zpup/motion": ["./motion/src/index.ts"],
       "@zpup/inspect": ["./inspect/src/index.ts"],
-      "@zpup/kit": ["./kit/src/index.ts"]
+      "@zpup/kit": ["./kit/src/index.ts"],
+      "@zpup/text": ["./text/src/index.ts"]
     }
   },
   "include": [
@@ -28,6 +29,7 @@
     "test",
     "examples",
     "bench",
+    "schema",
     "mcp/src",
     "mcp/test",
     "motion/src",
@@ -36,6 +38,9 @@
     "inspect/test",
     "kit/src",
     "kit/test",
+    "text/src",
+    "text/test",
+    "text/specimen",
     "playground/build.ts",
     "vitest.config.ts"
   ],

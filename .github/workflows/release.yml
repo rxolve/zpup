@@ -1,7 +1,8 @@
 # Publishes what is not yet published: @zpup/core, @zpup/motion,
-# @zpup/inspect, @zpup/kit and @zpup/mcp to npm, then the MCP server's entry to
-# the MCP Registry. It runs when a tag starting with "v", "motion-v",
-# "inspect-v", "kit-v" or "mcp-v" is pushed, or by hand from the Actions tab.
+# @zpup/inspect, @zpup/kit, @zpup/text and @zpup/mcp to npm, then the MCP
+# server's entry to the MCP Registry. It runs when a tag starting with "v",
+# "motion-v", "inspect-v", "kit-v", "text-v" or "mcp-v" is pushed, or by hand
+# from the Actions tab.
 #
 # Each step first checks whether its version is already out, so the workflow
 # can be run again after a failure and a tag for one package does not
@@ -18,7 +19,7 @@ name: Release
 
 on:
   push:
-    tags: ["v*", "motion-v*", "inspect-v*", "kit-v*", "mcp-v*"]
+    tags: ["v*", "motion-v*", "inspect-v*", "kit-v*", "text-v*", "mcp-v*"]
   workflow_dispatch:
 
 permissions:
@@ -49,6 +50,7 @@ jobs:
       # Builds @zpup/motion, then the library and @zpup/kit, then the server.
       - run: pnpm --dir mcp run build
       - run: pnpm --dir inspect run build
+      - run: pnpm --dir text run build
 
       - name: Check that the versions agree
         run: |
@@ -106,6 +108,17 @@ jobs:
           fi
           pnpm --dir kit pack --pack-destination "$RUNNER_TEMP/pack"
           npm publish "$RUNNER_TEMP/pack/zpup-kit-$version.tgz" --access public
+
+      - name: Publish @zpup/text
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./text/package.json').version")
+          if [ "$(npm view "@zpup/text@$version" version 2>/dev/null || true)" = "$version" ]; then
+            echo "@zpup/text $version is already on npm"
+            exit 0
+          fi
+          pnpm --dir text pack --pack-destination "$RUNNER_TEMP/pack"
+          npm publish "$RUNNER_TEMP/pack/zpup-text-$version.tgz" --access public
 
       - name: Publish @zpup/mcp
         run: |

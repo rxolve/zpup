@@ -1,0 +1,559 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/rxolve/zpup/main/schema.json",
+  "title": "Zpup scene",
+  "description": "A small 3D scene that Zpup draws as a flat SVG picture. Lengths are in scene units, one pixel each at \"zoom\" 1. x is right, y is down, z is toward the viewer, and the origin is the middle of the image. Angles are in degrees.",
+  "type": "object",
+  "properties": {
+    "width": { "type": "number", "exclusiveMinimum": 0, "description": "Width of the image in pixels." },
+    "height": { "type": "number", "exclusiveMinimum": 0, "description": "Height of the image in pixels." },
+    "zoom": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Multiplies every distance and stroke width.",
+      "default": 1
+    },
+    "background": { "$ref": "#/$defs/color", "description": "The color behind the picture. Default none." },
+    "title": { "type": "string", "description": "What the picture shows, for a reader who cannot see it." },
+    "shading": {
+      "enum": ["flat", "soft", "cel"],
+      "description": "How round things are painted: \"flat\" in one color, \"soft\" with a gradient as if lit from the upper left, \"cel\" in two tones with a hard edge.",
+      "default": "flat"
+    },
+    "outline": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Width of a line around the picture's silhouette, in scene units. 0 for none.",
+      "default": 0
+    },
+    "outlineColor": { "$ref": "#/$defs/color", "description": "The color of the outline.", "default": "#333" },
+    "rotate": {
+      "$ref": "#/$defs/rotation",
+      "description": "Turns the whole scene, in degrees: { \"x\": -15 } looks down on it from a little above."
+    },
+    "children": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/node" },
+      "description": "The nodes of the scene."
+    }
+  },
+  "required": ["width", "height", "children"],
+  "additionalProperties": false,
+  "$defs": {
+    "vector": {
+      "type": "object",
+      "description": "A position or an offset. x is right, y is down, z is toward the viewer.",
+      "properties": {
+        "x": { "type": "number", "default": 0 },
+        "y": { "type": "number", "default": 0 },
+        "z": { "type": "number", "default": 0 }
+      },
+      "additionalProperties": false
+    },
+    "rotation": {
+      "type": "object",
+      "description": "Angles in degrees, applied about z first, then y, then x. Positive z turns clockwise on screen.",
+      "properties": {
+        "x": { "type": "number", "default": 0 },
+        "y": { "type": "number", "default": 0 },
+        "z": { "type": "number", "default": 0 }
+      },
+      "additionalProperties": false
+    },
+    "color": {
+      "type": "string",
+      "description": "A CSS color: a hex color such as \"#e62\", a function such as \"rgb(230, 100, 30)\", or a name such as \"tomato\".",
+      "pattern": "^\\s*(?:#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})|(?:[Rr][Gg][Bb]|[Rr][Gg][Bb][Aa]|[Hh][Ss][Ll]|[Hh][Ss][Ll][Aa]|[Hh][Ww][Bb]|[Ll][Aa][Bb]|[Ll][Cc][Hh]|[Oo][Kk][Ll][Aa][Bb]|[Oo][Kk][Ll][Cc][Hh]|[Cc][Oo][Ll][Oo][Rr])\\([0-9A-Za-z.,%/+\\-\\s]*\\)|[A-Za-z]+)\\s*$"
+    },
+    "face": {
+      "anyOf": [
+        { "$ref": "#/$defs/color" },
+        { "const": false }
+      ],
+      "description": "The color of one face, or false to leave the face out and open the solid."
+    },
+    "bezier": {
+      "type": "object",
+      "description": "A curve from the point before it, by two control points, to an end point: [control1, control2, end].",
+      "properties": {
+        "bezier": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/vector" },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      },
+      "required": ["bezier"],
+      "additionalProperties": false
+    },
+    "id": {
+      "type": "string",
+      "description": "A name for the node. Error messages use it, and other tools find the node by it."
+    },
+    "translate": {
+      "$ref": "#/$defs/vector",
+      "description": "Position relative to the parent. Default { \"x\": 0, \"y\": 0, \"z\": 0 }."
+    },
+    "rotate": {
+      "$ref": "#/$defs/rotation",
+      "description": "Rotation relative to the parent, in degrees. Default no rotation."
+    },
+    "scale": {
+      "anyOf": [
+        { "type": "number" },
+        { "$ref": "#/$defs/vector" }
+      ],
+      "description": "Scale relative to the parent: one number for all axes, or an object with x, y and z, where a missing axis is 1. Default 1."
+    },
+    "visible": {
+      "type": "boolean",
+      "description": "false hides the node and everything inside it.",
+      "default": true
+    },
+    "children": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/node" },
+      "description": "Nodes inside this one. They take on its translate, rotate and scale."
+    },
+    "stroke": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Width of the round-capped outline in scene units. 0 for none, and then \"fill\" has to be true for anything to show.",
+      "default": 1
+    },
+    "fill": {
+      "type": "boolean",
+      "description": "Fill the inside of the shape with \"color\".",
+      "default": false
+    },
+    "backface": {
+      "anyOf": [
+        { "type": "boolean" },
+        { "$ref": "#/$defs/color" }
+      ],
+      "description": "What a flat shape shows from behind: true draws it from both sides, false leaves it out while its front (local +z) faces away, and a color draws its back in that color.",
+      "default": true
+    },
+    "solidColor": {
+      "$ref": "#/$defs/color",
+      "description": "The color of every face of a solid. Each face gets a fixed lighter or darker version of it by the direction it points in.",
+      "default": "#333"
+    },
+    "solidStroke": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Width of the round-capped outline around every face of a solid, in that face's color. It rounds the edges.",
+      "default": 1
+    },
+    "solidFill": { "const": true, "description": "Solids are always filled. Leave it out." },
+    "shade": {
+      "type": "boolean",
+      "description": "false paints every face of a solid in \"color\" exactly.",
+      "default": true
+    },
+    "inside": {
+      "$ref": "#/$defs/color",
+      "description": "The color of the inside of a solid that a face option set to false has opened. Default: a darker \"color\"."
+    },
+    "node": {
+      "description": "A node of the scene tree. Its \"type\" says which options it takes.",
+      "anyOf": [
+        { "$ref": "#/$defs/group" },
+        { "$ref": "#/$defs/dot" },
+        { "$ref": "#/$defs/path" },
+        { "$ref": "#/$defs/ellipse" },
+        { "$ref": "#/$defs/rect" },
+        { "$ref": "#/$defs/polygon" },
+        { "$ref": "#/$defs/box" },
+        { "$ref": "#/$defs/pyramid" },
+        { "$ref": "#/$defs/cylinder" },
+        { "$ref": "#/$defs/cone" },
+        { "$ref": "#/$defs/hemisphere" },
+        { "$ref": "#/$defs/ellipsoid" }
+      ]
+    },
+    "group": {
+      "type": "object",
+      "description": "A container that draws nothing and moves, turns and scales the nodes inside it together.",
+      "properties": {
+        "type": { "const": "group" },
+        "id": { "$ref": "#/$defs/id" },
+        "translate": { "$ref": "#/$defs/translate" },
+        "rotate": { "$ref": "#/$defs/rotate" },
+        "scale": { "$ref": "#/$defs/scale" },
+        "visible": { "$ref": "#/$defs/visible" },
+        "children": { "$ref": "#/$defs/children" }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "dot": {
+      "type": "object",
+      "description": "A round dot at the origin of the node, drawn like a sphere. Its diameter is \"stroke\".",
+      "properties": {
+        "type": { "const": "dot" },
+        "color": { "$ref": "#/$defs/color", "description": "The color of the dot.", "default": "#333" },
+        "stroke": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The dot's diameter in scene units.",
+          "default": 1
+        },
+        "id": { "$ref": "#/$defs/id" },
+        "translate": { "$ref": "#/$defs/translate" },
+        "rotate": { "$ref": "#/$defs/rotate" },
+        "scale": { "$ref": "#/$defs/scale" },
+        "visible": { "$ref": "#/$defs/visible" },
+        "children": { "$ref": "#/$defs/children" }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+    "path": {
+      "type": "object",
+      "description": "A free path: one point draws a dot, two a line, more a line with corners or, filled, a shape.",
+      "properties": {
+        "type": { "const": "path" },
+        "path": {
+          "type": "array",
+          "description": "The points, in local coordinates. The first is a plain point. The others are points or curves.",
+          "prefixItems": [
+            { "$ref": "#/$defs/vector" }
+          ],
+          "items": {
+            "anyOf": [
+              { "$ref": "#/$defs/vector" },
+              { "$ref": "#/$defs/bezier" }
+            ]
+          },
+          "minItems": 1
+        },
+        "closed": {
+          "type": "boolean",
+          "description": "Join the last point back to the first.",
+          "default": false
+        },
+        "color": { "$ref": "#/$defs/color", "description": "The color of the shape.", "default": "#333" },
+        "stroke": { "$ref": "#/$defs/stroke" },
+        "fill": { "$ref": "#/$defs/fill" },
+        "backface": { "$ref": "#/$defs/backface" },
+        "id": { "$ref": "#/$defs/id" },
+        "translate": { "$ref": "#/$defs/translate" },
+        "rotate": { "$ref": "#/$defs/rotate" },
+        "scale": { "$ref": "#/$defs/scale" },
+        "visible": { "$ref": "#/$defs/visible" },
+        "children": { "$ref": "#/$defs/children" }
+      },
+      "required": ["type", "path"],
+      "additionalProperties": false
+    },
+    "ellipse": {
+      "description": "An ellipse or a circle in the local x/y plane, centered on the origin. Give it a \"diameter\", or a \"width\" and a \"height\".",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "An ellipse or a circle in the local x/y plane, centered on the origin. This form is a circle.",
+          "properties": {
+            "type": { "const": "ellipse" },
+            "diameter": { "type": "number", "minimum": 0, "description": "Diameter of the circle." },
+            "color": { "$ref": "#/$defs/color", "description": "The color of the shape.", "default": "#333" },
+            "stroke": { "$ref": "#/$defs/stroke" },
+            "fill": { "$ref": "#/$defs/fill" },
+            "backface": { "$ref": "#/$defs/backface" },
+            "id": { "$ref": "#/$defs/id" },
+            "translate": { "$ref": "#/$defs/translate" },
+            "rotate": { "$ref": "#/$defs/rotate" },
+            "scale": { "$ref": "#/$defs/scale" },
+            "visible": { "$ref": "#/$defs/visible" },
+            "children": { "$ref": "#/$defs/children" }
+          },
+          "required": ["type", "diameter"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "An ellipse or a circle in the local x/y plane, centered on the origin. This form has a size along each axis.",
+          "properties": {
+            "type": { "const": "ellipse" },
+            "width": { "type": "number", "minimum": 0, "description": "Size along x." },
+            "height": { "type": "number", "minimum": 0, "description": "Size along y." },
+            "color": { "$ref": "#/$defs/color", "description": "The color of the shape.", "default": "#333" },
+            "stroke": { "$ref": "#/$defs/stroke" },
+            "fill": { "$ref": "#/$defs/fill" },
+            "backface": { "$ref": "#/$defs/backface" },
+            "id": { "$ref": "#/$defs/id" },
+            "translate": { "$ref": "#/$defs/translate" },
+            "rotate": { "$ref": "#/$defs/rotate" },
+            "scale": { "$ref": "#/$defs/scale" },
+            "visible": { "$ref": "#/$defs/visible" },
+            "children": { "$ref": "#/$defs/children" }
+          },
+          "required": ["type", "width", "height"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "rect": {
+      "type": "object",
+      "description": "A rectangle in the local x/y plane, centered on the origin.",
+      "properties": {
+        "type": { "const": "rect" },
+        "width": { "type": "number", "minimum": 0, "description": "Size along x." },
+        "height": { "type": "number", "minimum": 0, "description": "Size along y." },
+        "color": { "$ref": "#/$defs/color", "description": "The color of the shape.", "default": "#333" },
+        "stroke": { "$ref": "#/$defs/stroke" },
+        "fill": { "$ref": "#/$defs/fill" },
+        "backface": { "$ref": "#/$defs/backface" },
+        "id": { "$ref": "#/$defs/id" },
+        "translate": { "$ref": "#/$defs/translate" },
+        "rotate": { "$ref": "#/$defs/rotate" },
+        "scale": { "$ref": "#/$defs/scale" },
+        "visible": { "$ref": "#/$defs/visible" },
+        "children": { "$ref": "#/$defs/children" }
+      },
+      "required": ["type", "width", "height"],
+      "additionalProperties": false
+    },
+    "polygon": {
+      "type": "object",
+      "description": "A regular polygon in the local x/y plane, centered on the origin, with one corner pointing up.",
+      "properties": {
+        "type": { "const": "polygon" },
+        "sides": { "type": "integer", "minimum": 3, "description": "Number of sides." },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Distance from the center to each corner."
+        },
+        "color": { "$ref": "#/$defs/color", "description": "The color of the shape.", "default": "#333" },
+        "stroke": { "$ref": "#/$defs/stroke" },
+        "fill": { "$ref": "#/$defs/fill" },
+        "backface": { "$ref": "#/$defs/backface" },
+        "id": { "$ref": "#/$defs/id" },
+        "translate": { "$ref": "#/$defs/translate" },
+        "rotate": { "$ref": "#/$defs/rotate" },
+        "scale": { "$ref": "#/$defs/scale" },
+        "visible": { "$ref": "#/$defs/visible" },
+        "children": { "$ref": "#/$defs/children" }
+      },
+      "required": ["type", "sides", "radius"],
+      "additionalProperties": false
+    },
+    "box": {
+      "type": "object",
+      "description": "A box centered on the origin.",
+      "properties": {
+        "type": { "const": "box" },
+        "width": { "type": "number", "minimum": 0, "description": "Size along x." },
+        "height": { "type": "number", "minimum": 0, "description": "Size along y." },
+        "depth": { "type": "number", "minimum": 0, "description": "Size along z." },
+        "color": { "$ref": "#/$defs/solidColor" },
+        "stroke": { "$ref": "#/$defs/solidStroke" },
+        "fill": { "$ref": "#/$defs/solidFill" },
+        "shade": { "$ref": "#/$defs/shade" },
+        "inside": { "$ref": "#/$defs/inside" },
+        "frontFace": { "$ref": "#/$defs/face", "description": "The face toward +z." },
+        "rearFace": { "$ref": "#/$defs/face", "description": "The face toward -z." },
+        "leftFace": { "$ref": "#/$defs/face", "description": "The face toward -x." },
+        "rightFace": { "$ref": "#/$defs/face", "description": "The face toward +x." },
+        "topFace": { "$ref": "#/$defs/face", "description": "The face toward -y, which is up." },
+        "bottomFace": { "$ref": "#/$defs/face", "description": "The face toward +y, which is down." },
+        "id": { "$ref": "#/$defs/id" },
+        "translate": { "$ref": "#/$defs/translate" },
+        "rotate": { "$ref": "#/$defs/rotate" },
+        "scale": { "$ref": "#/$defs/scale" },
+        "visible": { "$ref": "#/$defs/visible" },
+        "children": { "$ref": "#/$defs/children" }
+      },
+      "required": ["type", "width", "height", "depth"],
+      "additionalProperties": false
+    },
+    "pyramid": {
+      "type": "object",
+      "description": "A pyramid standing on a rectangular base: the base is at y = 0 and the top at y = -\"height\", straight above the middle. It stands upright without any rotation.",
+      "properties": {
+        "type": { "const": "pyramid" },
+        "width": { "type": "number", "minimum": 0, "description": "Size of the base along x." },
+        "height": { "type": "number", "minimum": 0, "description": "Distance from the base up to the top." },
+        "depth": { "type": "number", "minimum": 0, "description": "Size of the base along z." },
+        "ridge": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Length of the edge along the top, from 0 to \"width\": as long as \"width\" for a gable roof, shorter for a hip roof.",
+          "default": 0
+        },
+        "color": { "$ref": "#/$defs/solidColor" },
+        "stroke": { "$ref": "#/$defs/solidStroke" },
+        "fill": { "$ref": "#/$defs/solidFill" },
+        "shade": { "$ref": "#/$defs/shade" },
+        "inside": { "$ref": "#/$defs/inside" },
+        "frontFace": { "$ref": "#/$defs/face", "description": "The sloping face toward +z." },
+        "rearFace": { "$ref": "#/$defs/face", "description": "The sloping face toward -z." },
+        "leftFace": { "$ref": "#/$defs/face", "description": "The face toward -x." },
+        "rightFace": { "$ref": "#/$defs/face", "description": "The face toward +x." },
+        "bottomFace": { "$ref": "#/$defs/face", "description": "The base." },
+        "id": { "$ref": "#/$defs/id" },
+        "translate": { "$ref": "#/$defs/translate" },
+        "rotate": { "$ref": "#/$defs/rotate" },
+        "scale": { "$ref": "#/$defs/scale" },
+        "visible": { "$ref": "#/$defs/visible" },
+        "children": { "$ref": "#/$defs/children" }
+      },
+      "required": ["type", "width", "height", "depth"],
+      "additionalProperties": false
+    },
+    "cylinder": {
+      "type": "object",
+      "description": "A cylinder along the local z axis, centered on the origin. Use \"rotate\": { \"x\": 90 } to stand it up with \"frontFace\" on top.",
+      "properties": {
+        "type": { "const": "cylinder" },
+        "diameter": { "type": "number", "minimum": 0, "description": "Diameter of the round ends." },
+        "length": { "type": "number", "minimum": 0, "description": "Distance between the ends, along z." },
+        "color": { "$ref": "#/$defs/solidColor" },
+        "stroke": { "$ref": "#/$defs/solidStroke" },
+        "fill": { "$ref": "#/$defs/solidFill" },
+        "shade": { "$ref": "#/$defs/shade" },
+        "inside": { "$ref": "#/$defs/inside" },
+        "frontFace": { "$ref": "#/$defs/face", "description": "The end at z = +length / 2." },
+        "backface": { "$ref": "#/$defs/face", "description": "The end at z = -length / 2." },
+        "id": { "$ref": "#/$defs/id" },
+        "translate": { "$ref": "#/$defs/translate" },
+        "rotate": { "$ref": "#/$defs/rotate" },
+        "scale": { "$ref": "#/$defs/scale" },
+        "visible": { "$ref": "#/$defs/visible" },
+        "children": { "$ref": "#/$defs/children" }
+      },
+      "required": ["type", "diameter", "length"],
+      "additionalProperties": false
+    },
+    "cone": {
+      "description": "A cone with its round base at z = 0 and its tip at z = \"length\". Use \"rotate\": { \"x\": 90 } to point the tip up. With a \"tipDiameter\" above 0 the tip is cut off.",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "A cone with its round base at z = 0 and its tip at z = \"length\". Use \"rotate\": { \"x\": 90 } to point the tip up. This form ends in a point.",
+          "properties": {
+            "type": { "const": "cone" },
+            "diameter": { "type": "number", "minimum": 0, "description": "Diameter of the base." },
+            "length": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Distance from the base to the tip, along z."
+            },
+            "tipDiameter": { "const": 0, "description": "A point." },
+            "color": { "$ref": "#/$defs/solidColor" },
+            "stroke": { "$ref": "#/$defs/solidStroke" },
+            "fill": { "$ref": "#/$defs/solidFill" },
+            "shade": { "$ref": "#/$defs/shade" },
+            "inside": { "$ref": "#/$defs/inside" },
+            "backface": { "$ref": "#/$defs/face", "description": "The flat base." },
+            "id": { "$ref": "#/$defs/id" },
+            "translate": { "$ref": "#/$defs/translate" },
+            "rotate": { "$ref": "#/$defs/rotate" },
+            "scale": { "$ref": "#/$defs/scale" },
+            "visible": { "$ref": "#/$defs/visible" },
+            "children": { "$ref": "#/$defs/children" }
+          },
+          "required": ["type", "diameter", "length"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A cone with its round base at z = 0 and its tip at z = \"length\". Use \"rotate\": { \"x\": 90 } to point the tip up. This form has its tip cut off: a lamp shade, a pot, a cup.",
+          "properties": {
+            "type": { "const": "cone" },
+            "diameter": { "type": "number", "minimum": 0, "description": "Diameter of the base." },
+            "length": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Distance from the base to the tip, along z."
+            },
+            "tipDiameter": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Diameter of the far end, at z = \"length\". It may be larger than \"diameter\"."
+            },
+            "color": { "$ref": "#/$defs/solidColor" },
+            "stroke": { "$ref": "#/$defs/solidStroke" },
+            "fill": { "$ref": "#/$defs/solidFill" },
+            "shade": { "$ref": "#/$defs/shade" },
+            "inside": { "$ref": "#/$defs/inside" },
+            "frontFace": { "$ref": "#/$defs/face", "description": "The far end." },
+            "backface": { "$ref": "#/$defs/face", "description": "The flat base." },
+            "id": { "$ref": "#/$defs/id" },
+            "translate": { "$ref": "#/$defs/translate" },
+            "rotate": { "$ref": "#/$defs/rotate" },
+            "scale": { "$ref": "#/$defs/scale" },
+            "visible": { "$ref": "#/$defs/visible" },
+            "children": { "$ref": "#/$defs/children" }
+          },
+          "required": ["type", "diameter", "length", "tipDiameter"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "hemisphere": {
+      "type": "object",
+      "description": "Half a sphere with its flat side at z = 0 and its dome toward +z. Use \"rotate\": { \"x\": 90 } to point the dome up.",
+      "properties": {
+        "type": { "const": "hemisphere" },
+        "diameter": { "type": "number", "minimum": 0, "description": "Diameter of the sphere." },
+        "color": { "$ref": "#/$defs/solidColor" },
+        "stroke": { "$ref": "#/$defs/solidStroke" },
+        "fill": { "$ref": "#/$defs/solidFill" },
+        "shade": { "$ref": "#/$defs/shade" },
+        "inside": { "$ref": "#/$defs/inside" },
+        "backface": { "$ref": "#/$defs/face", "description": "The flat side." },
+        "id": { "$ref": "#/$defs/id" },
+        "translate": { "$ref": "#/$defs/translate" },
+        "rotate": { "$ref": "#/$defs/rotate" },
+        "scale": { "$ref": "#/$defs/scale" },
+        "visible": { "$ref": "#/$defs/visible" },
+        "children": { "$ref": "#/$defs/children" }
+      },
+      "required": ["type", "diameter"],
+      "additionalProperties": false
+    },
+    "ellipsoid": {
+      "description": "A ball with a size of its own along each axis, centered on the origin: an egg, a bean, a pebble. It follows \"scale\", has no outline and is exactly as large as its sizes. Give it a \"diameter\", or a \"width\", a \"height\" and a \"depth\".",
+      "anyOf": [
+        {
+          "type": "object",
+          "description": "A ball with a size of its own along each axis, centered on the origin: an egg, a bean, a pebble. It follows \"scale\", has no outline and is exactly as large as its sizes. This form is a sphere.",
+          "properties": {
+            "type": { "const": "ellipsoid" },
+            "diameter": { "type": "number", "minimum": 0, "description": "Diameter of the sphere." },
+            "color": { "$ref": "#/$defs/color", "description": "The color of the ball.", "default": "#333" },
+            "id": { "$ref": "#/$defs/id" },
+            "translate": { "$ref": "#/$defs/translate" },
+            "rotate": { "$ref": "#/$defs/rotate" },
+            "scale": { "$ref": "#/$defs/scale" },
+            "visible": { "$ref": "#/$defs/visible" },
+            "children": { "$ref": "#/$defs/children" }
+          },
+          "required": ["type", "diameter"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "A ball with a size of its own along each axis, centered on the origin: an egg, a bean, a pebble. It follows \"scale\", has no outline and is exactly as large as its sizes. This form has a size along each axis.",
+          "properties": {
+            "type": { "const": "ellipsoid" },
+            "width": { "type": "number", "minimum": 0, "description": "Size along x." },
+            "height": { "type": "number", "minimum": 0, "description": "Size along y." },
+            "depth": { "type": "number", "minimum": 0, "description": "Size along z." },
+            "color": { "$ref": "#/$defs/color", "description": "The color of the ball.", "default": "#333" },
+            "id": { "$ref": "#/$defs/id" },
+            "translate": { "$ref": "#/$defs/translate" },
+            "rotate": { "$ref": "#/$defs/rotate" },
+            "scale": { "$ref": "#/$defs/scale" },
+            "visible": { "$ref": "#/$defs/visible" },
+            "children": { "$ref": "#/$defs/children" }
+          },
+          "required": ["type", "width", "height", "depth"],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

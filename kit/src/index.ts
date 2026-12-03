@@ -1,6 +1,7 @@
 export { type OnBallOptions, onBall } from './ball.ts';
 export { type Box, frameBounds, sceneBounds } from './bounds.ts';
 export { type FitOptions, fitScene, fitScenes } from './fit.ts';
+export { type InstanceOptions, instance, type PartChange } from './instance.ts';
 export {
   type ArrowOptions,
   arrow,

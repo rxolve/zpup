@@ -236,7 +236,7 @@ const SOLID_KEYS = [...NODE_KEYS, ...SHAPE_KEYS, 'shade', 'inside'];
 // Flat shapes take `backface` as Zdog does. Solids are not flat: on the ones
 // that have it, `backface` is the color of a face (see FACE_KEYS).
 const FLAT_KEYS = [...NODE_KEYS, ...SHAPE_KEYS, 'backface'];
-const KEYS_BY_TYPE: Readonly<Record<NodeType, readonly string[]>> = {
+export const KEYS_BY_TYPE: Readonly<Record<NodeType, readonly string[]>> = {
   group: NODE_KEYS,
   dot: [...NODE_KEYS, 'color', 'stroke'],
   path: [...FLAT_KEYS, 'path', 'closed'],
@@ -251,7 +251,7 @@ const KEYS_BY_TYPE: Readonly<Record<NodeType, readonly string[]>> = {
   ellipsoid: [...NODE_KEYS, 'color', 'diameter', 'width', 'height', 'depth'],
 };
 const ALL_NODE_KEYS = [...new Set(NODE_TYPES.flatMap((t) => KEYS_BY_TYPE[t]))];
-const SCENE_KEYS = [
+export const SCENE_KEYS = [
   'width',
   'height',
   'zoom',
