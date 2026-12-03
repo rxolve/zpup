@@ -44,7 +44,7 @@ It is not a 3D engine. There is no perspective, no textures and no light to plac
 
 Not planned: perspective, lighting, textures, a text shape and clipping.
 
-Motion is possible, and it is the caller that plays it. A scene is plain data: change it (turn a joint, move a part, turn the view) and draw it again, and the new picture is the next frame. A game either does that as it runs, or draws the poses beforehand onto a sprite sheet, as [the MCP server](mcp/README.md#poses) does for a walk. [`@zpup/motion`](motion/README.md) has the two steps as functions: a pose as a short list of changes to the scene, and the scenes between two poses. The one thing a single SVG file does by itself is a constant turn about one axis (see [Turning in place](#turning-in-place)); other animation inside the file is not planned.
+Motion is possible, and it is the caller that plays it. A scene is plain data: change it (turn a joint, move a part, turn the view) and draw it again, and the new picture is the next frame. A game either does that as it runs, or draws the poses beforehand onto a sprite sheet, as [the MCP server](mcp/README.md#poses) does for a walk. [`@zpup/motion`](motion/README.md) has the two steps as functions: a pose as a short list of changes to the scene, and the scenes between two poses. It also writes a move as one SVG file that plays by itself, draws poses onto a sprite sheet, splits a picture into layers for CSS and updates a picture in a page in place. What this package does inside a single SVG file is a constant turn about one axis (see [Turning in place](#turning-in-place)).
 
 Not built: a canvas renderer and framework bindings. `compileScene` returns the sorted list of things to paint, which is what either would start from.
 

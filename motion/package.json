@@ -1,7 +1,7 @@
 {
   "name": "@zpup/motion",
   "version": "0.1.0",
-  "description": "Move a Zpup scene: change a few values to make a pose, and get the scenes between two poses.",
+  "description": "Move a Zpup scene: poses as changes, the scenes between them, an SVG file that plays by itself, sprite sheets, layers and updates in place.",
   "license": "MIT",
   "author": "rxolve",
   "repository": {
@@ -19,7 +19,9 @@
     "3d",
     "animation",
     "pose",
-    "tween"
+    "tween",
+    "smil",
+    "sprite"
   ],
   "type": "module",
   "sideEffects": false,
@@ -38,10 +40,16 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "pnpm --dir .. run build && rm -rf dist && tsc -p tsconfig.build.json",
     "prepublishOnly": "pnpm run build"
   },
   "publishConfig": {
     "access": "public"
+  },
+  "peerDependencies": {
+    "@zpup/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@zpup/core": "workspace:^"
   }
 }

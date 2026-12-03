@@ -16,7 +16,7 @@ Within 1.x:
 
 Not planned for 1.x: perspective, lighting, textures, a text shape and clipping.
 
-Motion is possible, and the caller plays it. A scene is plain data, so a walk or any other motion is the scene changed and drawn again: either as the program runs, or beforehand, as the MCP server does when it draws a scene in several poses onto one sprite sheet for a game to play. What is not planned is animation inside one SVG file other than the constant turn.
+Motion is possible, and the caller plays it. A scene is plain data, so a walk or any other motion is the scene changed and drawn again: either as the program runs, or beforehand, as the MCP server does when it draws a scene in several poses onto one sprite sheet for a game to play. What `@zpup/core` does inside one SVG file is the constant turn and nothing else. Other moves as one file are `@zpup/motion`'s, which draws scenes with the library and works on the pictures (see [Packages](#packages)).
 
 ## Scene format
 
@@ -291,8 +291,49 @@ A flipbook also jumps from frame to frame, while the keyframed version moves smo
 **What can be done by writing a scene is not added to the scene format.** (settled in approach)
 A scene is data, and the renderer cannot know which node types and options a scene will use. Whatever the format can express is therefore in the code every caller loads, and no bundler can drop it. A function a caller imports by name is different: one that is not imported is left out. So a feature goes into the format only when a picture cannot be drawn without it. What only produces or reads scenes (poses, the scenes between two poses, placing, measuring) is a function, in a package of its own beside `@zpup/core`. Such a package returns ordinary scenes, so there stays one scene format and what a model has to learn does not grow with the packages.
 
-**`@zpup/motion` works on scenes as data and does not import the library.** (may improve; the package is 0.x)
+**The scene half of `@zpup/motion` works on scenes as data and does not import the library.** (may improve; the package is 0.x)
 It holds `applyChanges`, which was in the MCP server, and `interpolateScenes`. Neither needs the renderer: a pose is a changed copy of a scene, and a scene between two poses is their values blended. What it knows of the format is the meaning of a value that is left out (a transform, a stroke, a color), which 1.x keeps. Angles blend as plain numbers and not by the shortest way around, so that a rotation from 0 to 360 is a full turn and a pose says exactly what it asks for. What cannot be blended switches at the halfway point and is not an error, because poses that hide a part or swap a color are ordinary. The result is not validated here. `renderSvg` already does that, and checking twice would bring the validator into a package that is otherwise a few hundred lines.
+
+**The half of `@zpup/motion` that draws calls `renderSvg` and reads the picture back.** (may improve; the package is 0.x)
+`renderMotionSvg`, `renderSpritesSvg`, `renderLayersSvg` and `mount` all need the shapes of a picture as elements. The library exports the picture as text and the frame as items, and what turns an item into an element (the gradients of soft shading, a tube as stacked lines, the outline) is not exported. Writing that again in the package would be a second writer to keep the same as the first. So the package draws with `renderSvg` and reads the text with a small reader that knows only what the library writes: elements, double-quoted attributes, and text in a `<title>`. Nothing was added to `@zpup/core` for it, which is a peer dependency.
+The cost is that the package depends on how a picture is laid out (the title, then the background, then the gradients, then the shapes, and a shape is never a `<rect>`), which 1.x does not promise. The packages are in one repository and are tested together: a test reads and writes back every example picture in every shading, with and without an outline, and fails when the layout changes.
+
+**`renderMotionSvg` moves shapes between drawings and does not switch whole drawings.** (may improve; the package is 0.x)
+The plain way to play a move in one file is the way of a flipbook: every frame whole, shown in turn. For the pup wagging its tail (four seconds, soft shading, an outline) that is 48 pictures and 431 KB. Moving each shape from one drawing to the next needs each shape once and then only numbers, which is 25.5 KB for the same move (4.1 KB gzipped), and the browser fills in between the drawings at its own frame rate. How it works:
+
+1. The scene is drawn at `steps` + 1 evenly spaced times. Which node drew an element is found by compiling the scene once more with every node's place in the tree as its id, since a frame item carries the id of its node.
+2. Shapes of two drawings that follow each other are paired when the same node drew them, they are the same element and their paths have the same commands, so that the browser can blend them. A node can draw several such shapes (the faces of a box), so the nearest in place and color are paired first, and a pair is refused when another candidate is less than half as far, which would be a guess.
+3. A shape goes on as one element while everything that cannot be animated stays the same. A paint that is a gradient cannot, so when it changes, another element takes over at the next drawing. If the shape is otherwise unchanged, its outline is written once in `<defs>` with all that moves it, and each of the elements is a `<use>` with its own paint that is shown for its part of the time.
+4. One order of elements has to serve every drawing. Only two shapes that overlap need to keep the order a drawing has them in, so these pairs are the constraints and the elements are sorted to satisfy all of them. When a new pair contradicts the order so far (one shape passed in front of another), one of the two starts as a new element that is free of the old constraints. Overlap is tested on the convex shapes around the points with a tolerance of 1.5 px, because the faces of a solid meet along an edge and which of them is painted last there does not show.
+5. A move that several elements make is written once: the layers of a soft tube are one line seven times, and an outline has a copy of every shape. This took the soft pup from 59 KB to 19 KB.
+6. A drawing whose values lie within 0.1 px of the straight line between its neighbors is left out, for up to 64 drawings in a row.
+
+Two simpler designs were tried first. Switching between whole drawings wherever the number of shapes changed stuttered at every such change. One fixed order for all shapes, from the longest common run of two drawings, made a limb lag whenever its place in the order changed against shapes it did not even touch, which is what the constraints between overlapping pairs fixed.
+
+What cannot move between two drawings happens at a drawing: a shape appears or goes, an order switches, a gradient is swapped. The file was checked in Chrome by pausing it at 60 times and comparing it with `renderSvg` of the scene at the same time, drawn at twice the size, counting pixels that differ by more than 40 of 255 in a channel:
+
+| move                                             | file     | pixels that differ, median | worst |
+| ------------------------------------------------ | -------- | -------------------------- | ----- |
+| pup wagging, flat                                | 13.7 KB  | 36 of 230,400              | 117   |
+| pup wagging, soft with an outline                | 25.5 KB  | 39                         | 125   |
+| pup wagging, cel with an outline                 | 22.1 KB  | 45                         | 145   |
+| pup turning once, soft with an outline, 72 steps | 107.7 KB | 68                         | 650   |
+| robot raising an arm, flat                       | 60.3 KB  | 109 of 288,000             | 1,301 |
+| robot raising an arm, soft with an outline       | 88.5 KB  | 120                        | 1,528 |
+
+The median is what curves cost when they are blended in a straight line. The worst moments of the robot are a face of the hand that has turned away and is held until the next drawing. A file that plays once was also checked at its end and after it, where it rests on the last scene exactly.
+
+Not done: blending the two colors of a gradient (it would need one gradient element for each shape that changes), and matching a shape that appears to where it comes from.
+
+**A sprite sheet is symbols in a grid, each with a view.** (may improve; the package is 0.x)
+A page shows a sprite in one of two ways, and the sheet serves both without a choice by the caller. `<use href="#name">` draws a `<symbol>` of a sheet that is in the page. `sheet.svg#name-view` shows one `<view>` of a sheet that is a file, in an `<img>` or as a background. The symbols are also placed once in a grid of equal cells, so the file is a picture of all of them and works as a plain sprite sheet by position. The MCP server's `render_sprites` keeps its own sheet for now.
+
+**Layers are scenes, and they hide each other by their order.** (settled in approach)
+An outline for one object, an opacity for one part and a part that CSS moves were three requests for one thing: a part of the picture as an element of its own. The format gets nothing for it. `splitLayers` gives the part as a scene, with the groups around it kept so that it stays where it was, and `renderLayersSvg` puts each scene in a `<g>`. The price is depth between the layers. The library sorts every shape of a scene against every other, and a layer can only be one element if its shapes are together in the order, so a layer is in front of all the layers before it. That is stated, not worked around: cutting a layer in two wherever something passes between its shapes would give elements that come and go as the scene moves, which is what a layer is there to avoid.
+
+**`mount` takes the picture as text and matches elements by their place.** (may improve; the package is 0.x)
+It takes text and not a scene, so it serves any picture of the library, layered ones too, and the library's writer stays the only one. Reading the text again costs little: for the pup an update takes 0.03 ms with the layout, where setting `innerHTML` takes 0.05 ms and drawing the scene 0.08 ms. So it is not there for speed. It is there because the elements stay, with their listeners, their hover and the CSS animations that run on them.
+The n-th shape becomes the n-th shape. Matching by node instead would have to move elements when the order changes, and one node draws several shapes whose number changes as it turns. What keeps its identity through a change of order is a layer, so a page that needs a listener on a part puts the part in a layer.
 
 **`@zpup/inspect` reads a `Frame` and samples it on a grid.** (may improve; the package is 0.x)
 Whether a node can be seen is a question about the picture, not the scene, and the frame is the picture before it is written out: shapes projected and in paint order. Painting them in that order onto a grid leaves in each cell the shape on top, and how much of a node shows, where it shows and where two pictures differ are then counts over the cells. The other way is exact areas from clipping every shape against the ones in front. That is far more code for numbers that are compared with a threshold. The grid is checked against an SVG renderer with anti-aliasing off, and they have the same shape on top in more than 99.7% of the pixels of the example pictures. The package takes the frame and not the scene, so it imports only types from the library and the caller decides what is compiled. A node's own area is counted where the node is, outside the image too, so that a node cut off by the edge reads as partly hidden.
