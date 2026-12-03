@@ -19,7 +19,8 @@
     "paths": {
       "@zpup/core": ["./src/index.ts"],
       "@zpup/motion": ["./motion/src/index.ts"],
-      "@zpup/inspect": ["./inspect/src/index.ts"]
+      "@zpup/inspect": ["./inspect/src/index.ts"],
+      "@zpup/kit": ["./kit/src/index.ts"]
     }
   },
   "include": [
@@ -33,6 +34,8 @@
     "motion/test",
     "inspect/src",
     "inspect/test",
+    "kit/src",
+    "kit/test",
     "playground/build.ts",
     "vitest.config.ts"
   ],

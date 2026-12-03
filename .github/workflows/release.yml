@@ -1,7 +1,7 @@
-# Publishes what is not yet published: @zpup/core, @zpup/motion, @zpup/inspect
-# and @zpup/mcp to npm, then the MCP server's entry to the MCP Registry. It
-# runs when a tag starting with "v", "motion-v", "inspect-v" or "mcp-v" is
-# pushed, or by hand from the Actions tab.
+# Publishes what is not yet published: @zpup/core, @zpup/motion,
+# @zpup/inspect, @zpup/kit and @zpup/mcp to npm, then the MCP server's entry to
+# the MCP Registry. It runs when a tag starting with "v", "motion-v",
+# "inspect-v", "kit-v" or "mcp-v" is pushed, or by hand from the Actions tab.
 #
 # Each step first checks whether its version is already out, so the workflow
 # can be run again after a failure and a tag for one package does not
@@ -18,7 +18,7 @@ name: Release
 
 on:
   push:
-    tags: ["v*", "motion-v*", "inspect-v*", "mcp-v*"]
+    tags: ["v*", "motion-v*", "inspect-v*", "kit-v*", "mcp-v*"]
   workflow_dispatch:
 
 permissions:
@@ -46,7 +46,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      # Builds the library first, then @zpup/motion, then the server.
+      # Builds @zpup/motion, then the library and @zpup/kit, then the server.
       - run: pnpm --dir mcp run build
       - run: pnpm --dir inspect run build
 
@@ -94,6 +94,18 @@ jobs:
           fi
           pnpm --dir inspect pack --pack-destination "$RUNNER_TEMP/pack"
           npm publish "$RUNNER_TEMP/pack/zpup-inspect-$version.tgz" --access public
+
+      # Before the server, which depends on it.
+      - name: Publish @zpup/kit
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./kit/package.json').version")
+          if [ "$(npm view "@zpup/kit@$version" version 2>/dev/null || true)" = "$version" ]; then
+            echo "@zpup/kit $version is already on npm"
+            exit 0
+          fi
+          pnpm --dir kit pack --pack-destination "$RUNNER_TEMP/pack"
+          npm publish "$RUNNER_TEMP/pack/zpup-kit-$version.tgz" --access public
 
       - name: Publish @zpup/mcp
         run: |

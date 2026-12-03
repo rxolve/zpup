@@ -21,6 +21,8 @@ renderSpinSvg(scene, options?)     // -> "<svg ...>" that turns the scene foreve
 
 `renderSvg` options: `precision?` (integer 0..10, default 2: decimals kept in coordinates) and `nodeIds?` (boolean, default false). With `nodeIds: true` every drawn element gets a `data-node` attribute: the ids of the nodes it sits in and its own, outermost first, separated by spaces (`data-node="head smile"`). `[data-node~="head"]` then selects everything drawn for the node `head`, nested nodes included. Elements whose nodes have no id get no attribute. Use ids without spaces with it. Each item of a `Frame` has the same list as `nodePath`. `renderSpinSvg` has no `nodeIds`. The package `@zpup/inspect` reads a `Frame`: `inspectFrame(frame)` says how much of each node with an id shows and where it is, `nodeAt(frame, x, y)` what is at a point, and `compareFrames(a, b)` where two pictures differ.
 
+The package `@zpup/kit` has helpers that write numbers into a scene and return ordinary scenes and nodes: `fitScene(scene)` and `fitScenes(scenes)` fill the image with the drawing, `sceneBounds(scene)` is the box around it, `measure(node)` is the space a node takes up, `place(node, base, { x, y, z })` and `arrange(nodes)` put nodes next to each other, `onBall(detail, { diameter, right, up })` puts a detail on a ball, `lookAt(from, to)` is the `rotate` that points a node at a place, `billboard(node, view)` turns it to the viewer, `shadow(node)` is an ellipse on the ground, `arrow(points)` and `dashedLine(points)` draw a pointer and a broken line, and `recolor(target, colors)` swaps colors.
+
 ## Conventions
 
 - Axes: x right, y down, z toward the viewer. Origin = center of the image.
@@ -121,7 +123,7 @@ Zpup paints whole shapes back to front, so a shape that crosses into another cha
 
 - Shapes of different colors should only touch, never cut into each other.
 - Shapes that do cut into each other (a snout sunk into a head) should have the same color.
-- Color changes on a surface (eyes, cheeks, a belly patch) are flat, filled shapes with `stroke: 0` and `backface: false`, rotated to face out from the surface and placed on the plane that touches it, just outside: `group({ rotate: { x: 15, y: -25 }, children: [ellipse({ translate: { z: 40.5 }, width: 8, height: 11, fill: true, stroke: 0, color: "#222", backface: false })] })` on a head of `stroke: 80`. Such a shape vanishes exactly when it turns edge-on. A stroke stays visible edge-on, so keep it 0 or thin, and add half the stroke to the distance.
+- Color changes on a surface (eyes, cheeks, a belly patch) are flat, filled shapes with `stroke: 0` and `backface: false`, rotated to face out from the surface and placed on the plane that touches it, just outside: `group({ rotate: { x: 15, y: -25 }, children: [ellipse({ translate: { z: 40.5 }, width: 8, height: 11, fill: true, stroke: 0, color: "#222", backface: false })] })` on a head of `stroke: 80`. Such a shape vanishes exactly when it turns edge-on. A stroke stays visible edge-on, so keep it 0 or thin, and add half the stroke to the distance. `onBall` in `@zpup/kit` writes this group from `{ diameter, right, up }`.
 
 ## Turning animation
 

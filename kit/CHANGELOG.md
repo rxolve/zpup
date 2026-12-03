@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0
+
+The first version. It is experimental: names and behavior may change before 1.0.
+
+- `sceneBounds(scene)`: the box around what a scene draws, in image pixels, with strokes and the line of `outline`. Curves are measured where they run. `frameBounds(frame)` is the same for a compiled scene.
+- `fitScene(scene)` and `fitScenes(scenes)`: the drawing moved to the middle of the image and sized to fill it, with a margin. Several scenes get one frame.
+- `measure(node)`: the space a node or a list of nodes takes up inside its parent, on all three axes.
+- `place(node, base, { x, y, z, gap })` and `arrange(nodes)`: a node moved next to another one, and nodes in a row.
+- `onBall(detail, { diameter, right, up })`: a detail on the surface of a ball, by two angles.
+- `lookAt(from, to)` and `billboard(node, view)`: the `rotate` that points a node at a place, and the one that turns it to the viewer.
+- `shadow(node)`: a flat ellipse on the ground under a node.
+- `arrow(points)` and `dashedLine(points)`: a pointer with a cone for a head and a dashed or dotted line, through the points of a `path`.
+- `recolor(target, colors)` and `colorsOf(target)`: a scene, a node or a list of nodes in other colors, and the colors it writes.
