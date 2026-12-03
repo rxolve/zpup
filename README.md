@@ -232,7 +232,7 @@ const head = [
 ];
 ```
 
-`onBall` in [`@zpup/kit`](kit/README.md) writes that group from two angles and a diameter. The package has more helpers of the kind, for numbers that are tedious to work out: the zoom that fills the image with the drawing, the place of one thing on top of another, the `rotate` that points a head at a ball, a shadow, an arrow and a dashed line.
+`onBall` in [`@zpup/kit`](kit/README.md) writes that group from two angles and a diameter. The package has more helpers of the kind, for numbers that are tedious to work out: the zoom that fills the image with the drawing, the place of one thing on top of another, the `rotate` that points a head at a ball, a shadow, an arrow and a dashed line. Its `instance` makes a cast from one figure: copies with their own ids, colors and parts.
 
 ### Finding a node in the SVG
 
@@ -263,8 +263,21 @@ picture.addEventListener('click', (event) => {
 - An element whose nodes have no id gets no attribute. Without the option the output is the same as before.
 - The outline's copy of each shape carries the attribute too, so hiding a node hides its part of the line.
 - Write ids without spaces. A space separates two ids here, so `"left eye"` reads as `left` and `eye`.
-- Every item of the `Frame` from `compileScene` has the same list as `nodePath`. [`@zpup/inspect`](inspect/README.md) reads it to say how much of each node shows in the picture, where it is, what is at a point and where two pictures differ.
+- Every item of the `Frame` from `compileScene` has the same list as `nodePath`. [`@zpup/inspect`](inspect/README.md) reads it to say how much of each node shows in the picture, where it is, what is at a point, where two pictures differ, and whether the colors of two nodes can be told apart, by color-blind eyes too.
 - `renderSpinSvg` does not take this option.
+
+### Words in a picture
+
+A scene has no text node. [`@zpup/text`](text/README.md) writes words as `path` nodes in a font of its own, drawn with one width of line, so they turn with the scene and shapes pass in front of them like any others. `measureText` says how much room the words take, which is what sizes the bubble here.
+
+![A sitting pup with a speech bubble that reads: Where is my ball? I left it by the door.](text/bubble.svg)
+
+```ts
+import { text } from '@zpup/text';
+
+text('Where is my ball? I left it by the door.', { size: 9, width: 110, color: '#223' });
+// a group of 50 path nodes, in three lines
+```
 
 ### Turning in place
 
@@ -318,6 +331,14 @@ claude mcp add zpup -- npx -y @zpup/mcp
 
 A model that can run code needs only the library and [llms.txt](llms.txt).
 
+The scene format is also a JSON Schema, [`schema.json`](schema.json), for a model that writes to a schema, for an editor and for programs in other languages. It is in the package as `@zpup/core/schema.json`:
+
+```ts
+import schema from '@zpup/core/schema.json' with { type: 'json' };
+```
+
+It accepts every scene `checkScene` accepts. It refuses all that `checkScene` refuses but two things a schema cannot say: a word that is not a CSS color name, and a pyramid's `ridge` longer than its `width`. So `checkScene` stays the judge, and its messages say how to fix what is wrong. The file is 26 KB, and no code of the library reads it, so a program that does not import it does not carry it.
+
 [![rxolve/zpup MCP server](https://glama.ai/mcp/servers/rxolve/zpup/badges/score.svg)](https://glama.ai/mcp/servers/rxolve/zpup)
 
 ## Goals
@@ -340,20 +361,21 @@ pnpm typecheck
 pnpm lint
 pnpm build       # writes dist/
 pnpm example     # writes the pictures in examples/
+pnpm schema      # writes schema.json from schema/scene.ts
 pnpm playground:build  # builds the playground into playground/dist/, servable as static files
 ```
 
-The repository holds four more packages: the MCP server in [`mcp/`](mcp), `@zpup/motion` in [`motion/`](motion), `@zpup/inspect` in [`inspect/`](inspect) and `@zpup/kit` in [`kit/`](kit). Each is built with `pnpm --dir <folder> build`, which builds what it depends on first, and their tests run with the rest.
+The repository holds five more packages: the MCP server in [`mcp/`](mcp), `@zpup/motion` in [`motion/`](motion), `@zpup/inspect` in [`inspect/`](inspect), `@zpup/kit` in [`kit/`](kit) and `@zpup/text` in [`text/`](text). Each is built with `pnpm --dir <folder> build`, which builds what it depends on first, and their tests run with the rest.
 
 ### Releasing
 
-Raise the version in `package.json` (for the server, in `mcp/package.json` and both places in `mcp/server.json`; for `@zpup/motion`, `@zpup/inspect` and `@zpup/kit`, in the `package.json` of their folders), add the changes to that package's changelog, and push a tag:
+Raise the version in `package.json` (for the server, in `mcp/package.json` and both places in `mcp/server.json`; for `@zpup/motion`, `@zpup/inspect`, `@zpup/kit` and `@zpup/text`, in the `package.json` of their folders), add the changes to that package's changelog, and push a tag:
 
 ```bash
 git tag v1.0.1 && git push origin v1.0.1
 ```
 
-[The release workflow](.github/workflows/release.yml) then publishes whatever version is not out yet: `@zpup/core`, `@zpup/motion`, `@zpup/inspect`, `@zpup/kit` and `@zpup/mcp` to npm, and the server's entry to the MCP Registry. It uses no tokens; npm trusts the workflow by name. A tag starting with `mcp-v`, `motion-v`, `inspect-v` or `kit-v` does the same, for a release of that package alone.
+[The release workflow](.github/workflows/release.yml) then publishes whatever version is not out yet: `@zpup/core`, `@zpup/motion`, `@zpup/inspect`, `@zpup/kit`, `@zpup/text` and `@zpup/mcp` to npm, and the server's entry to the MCP Registry. It uses no tokens; npm trusts the workflow by name. A tag starting with `mcp-v`, `motion-v`, `inspect-v`, `kit-v` or `text-v` does the same, for a release of that package alone.
 
 ## Credits
 

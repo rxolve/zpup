@@ -13,3 +13,4 @@ The first version. It is experimental: names and behavior may change before 1.0.
 - `shadow(node)`: a flat ellipse on the ground under a node.
 - `arrow(points)` and `dashedLine(points)`: a pointer with a cone for a head and a dashed or dotted line, through the points of a `path`.
 - `recolor(target, colors)` and `colorsOf(target)`: a scene, a node or a list of nodes in other colors, and the colors it writes.
+- `instance(node, id, { translate, rotate, scale, visible, colors, parts })`: a copy of a node under a name of its own, with every id inside it prefixed by that name. `colors` recolors the copy, and `parts` leaves out, swaps or changes single parts by their id, so one figure serves for several characters.

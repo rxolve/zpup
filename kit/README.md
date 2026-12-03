@@ -1,6 +1,6 @@
 # @zpup/kit
 
-Helpers that write [Zpup](https://github.com/rxolve/zpup) scenes: fit a drawing to its image, measure nodes and put one next to another, put a detail on a ball, point one thing at another, add a shadow, an arrow or a dashed line, and swap colors.
+Helpers that write [Zpup](https://github.com/rxolve/zpup) scenes: fit a drawing to its image, measure nodes and put one next to another, put a detail on a ball, point one thing at another, add a shadow, an arrow or a dashed line, swap colors, and make a cast of characters from one figure.
 
 A scene is plain data, and some of that data is tedious to work out by hand: the zoom that makes a drawing fill its frame, the y that stands a cup on a table, the three angles that turn a head toward a ball. Each helper takes nodes or a scene and returns nodes or a scene with those numbers written in. What comes back is an ordinary scene. Nothing here adds a node type, and `renderSvg` cannot tell that a helper was used.
 
@@ -23,6 +23,7 @@ Every helper is a function of its own, so a bundler keeps only the ones a progra
 | `shadow`                               | A flat ellipse on the ground under a node.                |
 | `arrow`, `dashedLine`                  | A pointer and a broken line, through points in space.     |
 | `recolor`, `colorsOf`                  | The same scene in other colors.                           |
+| `instance`                             | The same figure once more, with its own ids and parts.    |
 
 ## Fit a scene to its image
 
@@ -335,11 +336,83 @@ A table matches a color as it is written, whatever its case. `#F4C95D` matches `
 
 `colorsOf` lists the colors that are written, each one once, in the order they come.
 
+## The same figure again
+
+```ts
+import { cone, dot, group, path } from '@zpup/core';
+import { instance } from '@zpup/kit';
+
+const figure = group({
+  id: 'figure',
+  children: [
+    dot({ id: 'head', stroke: 30, color: '#f4c95d', translate: { y: -34 } }),
+    path({ id: 'body', path: [{ y: -12 }, { y: 14 }], stroke: 24, color: '#e62' }),
+    path({
+      id: 'arm',
+      path: [
+        { x: 14, y: -8 },
+        { x: 24, y: 10 },
+      ],
+      stroke: 8,
+      color: '#f4c95d',
+    }),
+    cone({
+      id: 'hat',
+      diameter: 22,
+      length: 18,
+      color: '#36c',
+      translate: { y: -47 },
+      rotate: { x: 90 },
+    }),
+  ],
+});
+
+const tom = instance(figure, 'tom', { translate: { x: -60 } });
+
+const ann = instance(figure, 'ann', {
+  colors: { '#e62': '#2a8' },
+  parts: {
+    hat: false,
+    arm: {
+      path: [
+        { x: 14, y: -8 },
+        { x: 28, y: -24 },
+      ],
+    },
+  },
+});
+
+const sue = instance(figure, 'sue', {
+  translate: { x: 60 },
+  colors: { '#e62': '#a3c' },
+  parts: { hat: dot({ stroke: 14, color: '#36c', translate: { y: -52 } }) },
+});
+```
+
+`instance` returns a copy of a node under a name of its own. The copy shares nothing with the node it was made from, so all three stand in one scene. Every id in a copy starts with the copy's name: `tom` has the parts `tom-head`, `tom-body`, `tom-arm` and `tom-hat`. A pose of `@zpup/motion` then names the arm of one character as `#ann-arm`, and `@zpup/inspect` reports each character and each of its parts by those ids. A part without an id stays without one.
+
+| option                                    | what it does                                                            |
+| ----------------------------------------- | ----------------------------------------------------------------------- |
+| `translate`, `rotate`, `scale`, `visible` | Written on the copy, in place of the node's own.                        |
+| `colors`                                  | Other colors, as for `recolor`: a table from old to new, or a function. |
+| `parts`                                   | Changes to single parts, each under the id the part has in the node.    |
+
+A change to a part is one of three things:
+
+- `false` leaves the part out, with everything inside it. Ann has no hat.
+- A node takes the part's place and its id. Sue's `sue-hat` is a ball.
+- Any other object is put over the part key by key. `arm: { path: [...] }` gives Ann's arm another path and keeps its stroke and color. A key set to `undefined` is taken off the part.
+
+The order is always colors, then parts, then the copy's own transform, then the ids. So a color written in `parts` stays as written, and `parts` names a part by the id it has in the figure. A name the figure does not have throws a `RangeError` that lists the ids it has.
+
+The scene format has no node for this. A copy is plain nodes written out in full, so a scene with three copies holds three figures and can be stored and drawn without the package.
+
 ## What to keep in mind
 
 - `measure`, `place`, `arrange`, `shadow` and `lookAt` work in the coordinates of a node's parent. Use them on nodes that are children of the same parent.
 - `measure` compiles what it is given three times, and `place`, `arrange` and `shadow` call it. In a loop over many nodes, measure the base once and pass the space it returned.
 - A helper writes numbers for the scene as it is at that moment. Move the node afterward and its shadow stays where it was, so call the helper again.
+- `instance` copies the figure as it is at that moment. A change to the figure afterward does not reach the copies made before.
 - The helpers throw a `RangeError` for an argument they cannot use, with the option's name and what was received. An invalid node throws the library's own `ZpupValidationError`.
 
 ## License

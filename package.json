@@ -27,11 +27,13 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./schema.json": "./schema.json",
     "./package.json": "./package.json"
   },
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
+    "schema.json",
     "llms.txt",
     "README.md",
     "CHANGELOG.md",
@@ -44,6 +46,7 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "example": "node examples/render.ts && node examples/compare.ts",
+    "schema": "node schema/build.ts",
     "playground:build": "pnpm run build && node playground/build.ts",
     "bench": "node bench/run.ts",
     "bench:report": "node bench/report.ts",

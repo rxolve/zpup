@@ -1,6 +1,6 @@
 # @zpup/inspect
 
-Answers questions about a [Zpup](https://github.com/rxolve/zpup) picture without looking at it: how much of each node shows, where it is on the image, what is at a point, and where two pictures differ.
+Answers questions about a [Zpup](https://github.com/rxolve/zpup) picture without looking at it: how much of each node shows, where it is on the image, what is at a point, where two pictures differ, and whether the colors of two nodes can be told apart.
 
 A scene says where things are in 3D. Whether the hat can be seen from this side, or whether two scenes that differ in one detail look any different, depends on what ends up in front of what. This package works that out from the `Frame` that `compileScene` returns, which is the list of shapes already projected and in paint order. It paints them onto a grid in that order and counts cells. It needs no browser and no image.
 
@@ -105,6 +105,76 @@ compareFrames(compileScene(face(-110)), compileScene(face(-110, '#36c'))).area; 
 
 The two scenes differ in the color of one eye. From the front that shows on 80 square pixels. With the head turned away the eye is behind the head in both pictures, and they are the same picture. `nodes` lists the nodes that show where the pictures differ, in either of them, largest first.
 
+## Colors that look alike
+
+A question such as "which one is red?" only works when the red thing and the green thing are two colors to the reader. `colorPairs` takes every two nodes of a picture and says how far apart their colors look, to normal color vision and to three kinds of color blindness, with the pair that is hardest to tell apart first.
+
+```ts
+import { compileScene, dot } from '@zpup/core';
+import { colorPairs } from '@zpup/inspect';
+
+const frame = compileScene({
+  width: 240,
+  height: 100,
+  children: [
+    dot({ id: 'ball', stroke: 40, color: 'red', translate: { x: -70 } }),
+    dot({ id: 'apple', stroke: 40, color: 'green' }),
+    dot({ id: 'cup', stroke: 40, color: 'gold', translate: { x: 70 } }),
+  ],
+});
+
+colorPairs(frame)[0];
+// {
+//   ids: ['ball', 'apple'],
+//   colors: ['red', 'green'],
+//   difference: { normal: 38.13, protan: 6.97, deutan: 13.35, tritan: 35.92 },
+//   least: 6.97,
+//   leastFor: 'protan',
+// }
+```
+
+The numbers are rounded here. A difference is 0 for the same color and 100 for black against white, and about 2 is the smallest step an eye sees between two patches side by side. `protan`, `deutan` and `tritan` are eyes whose red, green or blue cones do not work.
+
+- A node's color is the one it shows the most of in this picture. `shownColors(frame)` lists every color each node shows, with its area.
+- A node that does not show is left out, and so is a pair of which one node is inside the other, such as a head and its eye.
+- `{ ids: ['ball', 'apple'] }` as the second argument compares only those nodes.
+
+Two functions work on colors alone, with no picture:
+
+```ts
+import { colorDifference, seenAs } from '@zpup/inspect';
+
+colorDifference('red', 'green'); // 38.13
+colorDifference('red', 'green', 'protan'); // 6.97
+
+seenAs('red', 'protan'); // '#6d5f00'
+seenAs('green', 'protan'); // '#837200'
+```
+
+`seenAs` gives the color a kind of vision sees in place of the one written, to paint a picture as that eye sees it. With `recolor` of `@zpup/kit`: `recolor(scene, (color) => seenAs(color, 'deutan') ?? color)`.
+
+### What number is enough
+
+There is no agreed line. What the measure says about twelve plain color names (red, orange, yellow, lime, green, blue, purple, pink, brown, gray, black and white, as CSS draws them) gives a sense of scale. To normal vision no two of them are nearer than 15, which is pink and white. Six of the 66 pairs come under 10 for one kind of color blindness:
+
+| pair          | normal | protan | deutan | tritan |
+| ------------- | ------ | ------ | ------ | ------ |
+| green, brown  | 29.0   | 16.8   | 3.4    | 29.0   |
+| lime, yellow  | 19.3   | 3.5    | 9.6    | 19.1   |
+| yellow, white | 21.3   | 20.9   | 20.1   | 5.4    |
+| lime, orange  | 30.0   | 17.8   | 6.5    | 30.9   |
+| red, green    | 38.1   | 7.0    | 13.4   | 35.9   |
+| green, blue   | 43.8   | 36.7   | 37.6   | 9.7    |
+
+A check that asks for a `least` of 15 between the things a question tells apart by color asks, for every kind of vision, what normal vision gets from the nearest two of these names. Choose the number for the pictures at hand and try it on people.
+
+### What it does not know
+
+- The three kinds are the complete forms, simulated with the matrices of Machado, Oliveira and Fernandes (2009) at full severity. Milder forms, which are more common, see more of a difference than these numbers say.
+- It compares two flat colors. How large the shapes are, how far apart they stand, the screen and the light in the room all change what a person sees.
+- The difference is the distance between the two colors in Oklab, times 100. Alpha is not looked at.
+- A color has to be hex, `rgb()`, `hsl()` or a CSS name. For any other, `colorDifference` and `seenAs` return `undefined`, and `colorPairs` leaves the node out.
+
 ## How exact it is
 
 The picture is sampled on a grid, one sample at the middle of each cell. A cell is one pixel, or larger for an image over 512 pixels on its longer side. `{ cell: 0.5 }` as the last argument of `inspectFrame` or `compareFrames` samples more finely.
@@ -116,7 +186,7 @@ The picture is sampled on a grid, one sample at the middle of each cell. A cell 
 What is not looked at:
 
 - The line of `outline`. It is drawn under every shape and belongs to no node.
-- The tones that soft and cel shading add inside a shape. `compareFrames` compares the flat colors, as the scenes write them, so `#fff` and `white` count as different.
+- The tones that soft and cel shading add inside a shape. `compareFrames` compares the flat colors, as the scenes write them, so `#fff` and `white` count as different. `colorPairs` and `shownColors` read the same flat colors, where a face that a solid shades has its shaded color.
 
 ## License
 

@@ -69,6 +69,12 @@ importers:
         specifier: workspace:^
         version: link:..
 
+  text:
+    devDependencies:
+      '@zpup/core':
+        specifier: workspace:^
+        version: link:..
+
 packages:
 
   '@biomejs/biome@2.6.8':
