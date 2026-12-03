@@ -44,7 +44,7 @@ It is not a 3D engine. There is no perspective, no textures and no light to plac
 
 Not planned: perspective, lighting, textures, a text shape and clipping.
 
-Motion is possible, and it is the caller that plays it. A scene is plain data: change it (turn a joint, move a part, turn the view) and draw it again, and the new picture is the next frame. A game either does that as it runs, or draws the poses beforehand onto a sprite sheet, as [the MCP server](mcp/README.md#poses) does for a walk. The one thing a single SVG file does by itself is a constant turn about one axis (see [Turning in place](#turning-in-place)); other animation inside the file is not planned.
+Motion is possible, and it is the caller that plays it. A scene is plain data: change it (turn a joint, move a part, turn the view) and draw it again, and the new picture is the next frame. A game either does that as it runs, or draws the poses beforehand onto a sprite sheet, as [the MCP server](mcp/README.md#poses) does for a walk. [`@zpup/motion`](motion/README.md) has the two steps as functions: a pose as a short list of changes to the scene, and the scenes between two poses. The one thing a single SVG file does by itself is a constant turn about one axis (see [Turning in place](#turning-in-place)); other animation inside the file is not planned.
 
 Not built: a canvas renderer and framework bindings. `compileScene` returns the sorted list of things to paint, which is what either would start from.
 
@@ -326,17 +326,17 @@ pnpm example     # writes the pictures in examples/
 pnpm playground:build  # builds the playground into playground/dist/, servable as static files
 ```
 
-The MCP server is a second package in [`mcp/`](mcp), built with `pnpm --dir mcp build`. Its tests run with the rest.
+The repository holds two more packages: the MCP server in [`mcp/`](mcp) and `@zpup/motion` in [`motion/`](motion). `pnpm --dir mcp build` builds all three, and their tests run with the rest.
 
 ### Releasing
 
-Raise the version in `package.json` (and, for the server, in `mcp/package.json` and both places in `mcp/server.json`), add the changes to the changelog, and push a tag:
+Raise the version in `package.json` (for the server, in `mcp/package.json` and both places in `mcp/server.json`; for `@zpup/motion`, in `motion/package.json`), add the changes to that package's changelog, and push a tag:
 
 ```bash
 git tag v1.0.1 && git push origin v1.0.1
 ```
 
-[The release workflow](.github/workflows/release.yml) then publishes whatever version is not out yet: `@zpup/core` and `@zpup/mcp` to npm, and the server's entry to the MCP Registry. It uses no tokens; npm trusts the workflow by name. A tag starting with `mcp-v` does the same, for a release of the server alone.
+[The release workflow](.github/workflows/release.yml) then publishes whatever version is not out yet: `@zpup/core`, `@zpup/motion` and `@zpup/mcp` to npm, and the server's entry to the MCP Registry. It uses no tokens; npm trusts the workflow by name. A tag starting with `mcp-v` or `motion-v` does the same, for a release of that package alone.
 
 ## Credits
 

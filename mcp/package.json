@@ -36,7 +36,7 @@
     "node": ">=20"
   },
   "scripts": {
-    "build": "pnpm --dir .. run build && rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "pnpm --dir .. run build && pnpm --dir ../motion run build && rm -rf dist && tsc -p tsconfig.build.json",
     "prepublishOnly": "pnpm run build"
   },
   "publishConfig": {
@@ -46,6 +46,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@resvg/resvg-js": "^2.6.2",
     "@zpup/core": "workspace:^",
+    "@zpup/motion": "workspace:^",
     "zod": "^4.6.7"
   }
 }
