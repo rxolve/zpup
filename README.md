@@ -217,6 +217,8 @@ const head = [
 ];
 ```
 
+`onBall` in [`@zpup/kit`](kit/README.md) writes that group from two angles and a diameter. The package has more helpers of the kind, for numbers that are tedious to work out: the zoom that fills the image with the drawing, the place of one thing on top of another, the `rotate` that points a head at a ball, a shadow, an arrow and a dashed line.
+
 ### Finding a node in the SVG
 
 The SVG is flat. A node's shapes are sorted in among everyone else's, and one shape can come out as several elements (a ring that passes around a ball, the strokes of a shaded tube), so no element stands for a node. With `nodeIds: true`, every drawn element names the node it came from:
@@ -326,17 +328,17 @@ pnpm example     # writes the pictures in examples/
 pnpm playground:build  # builds the playground into playground/dist/, servable as static files
 ```
 
-The repository holds three more packages: the MCP server in [`mcp/`](mcp), `@zpup/motion` in [`motion/`](motion) and `@zpup/inspect` in [`inspect/`](inspect). Each is built with `pnpm --dir <folder> build`, which builds what it depends on first, and their tests run with the rest.
+The repository holds four more packages: the MCP server in [`mcp/`](mcp), `@zpup/motion` in [`motion/`](motion), `@zpup/inspect` in [`inspect/`](inspect) and `@zpup/kit` in [`kit/`](kit). Each is built with `pnpm --dir <folder> build`, which builds what it depends on first, and their tests run with the rest.
 
 ### Releasing
 
-Raise the version in `package.json` (for the server, in `mcp/package.json` and both places in `mcp/server.json`; for `@zpup/motion` and `@zpup/inspect`, in the `package.json` of their folders), add the changes to that package's changelog, and push a tag:
+Raise the version in `package.json` (for the server, in `mcp/package.json` and both places in `mcp/server.json`; for `@zpup/motion`, `@zpup/inspect` and `@zpup/kit`, in the `package.json` of their folders), add the changes to that package's changelog, and push a tag:
 
 ```bash
 git tag v1.0.1 && git push origin v1.0.1
 ```
 
-[The release workflow](.github/workflows/release.yml) then publishes whatever version is not out yet: `@zpup/core`, `@zpup/motion`, `@zpup/inspect` and `@zpup/mcp` to npm, and the server's entry to the MCP Registry. It uses no tokens; npm trusts the workflow by name. A tag starting with `mcp-v`, `motion-v` or `inspect-v` does the same, for a release of that package alone.
+[The release workflow](.github/workflows/release.yml) then publishes whatever version is not out yet: `@zpup/core`, `@zpup/motion`, `@zpup/inspect`, `@zpup/kit` and `@zpup/mcp` to npm, and the server's entry to the MCP Registry. It uses no tokens; npm trusts the workflow by name. A tag starting with `mcp-v`, `motion-v`, `inspect-v` or `kit-v` does the same, for a release of that package alone.
 
 ## Credits
 

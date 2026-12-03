@@ -8,7 +8,6 @@ import { basename, dirname, extname, isAbsolute } from 'node:path';
 import {
   checkScene,
   checkSceneWarnings,
-  compileScene,
   renderSpinSvg,
   renderSvg,
   type Scene,
@@ -16,6 +15,7 @@ import {
   type ValidationIssue,
   ZpupValidationError,
 } from '@zpup/core';
+import { sceneBounds } from '@zpup/kit';
 import { applyChanges, type Change, ChangeError } from '@zpup/motion';
 import { svgToExactPng, svgToPng } from './png.ts';
 import { readReference } from './reference.ts';
@@ -181,8 +181,7 @@ function kb(chars: number): string {
 
 /**
  * How much empty space is left around what a scene draws, and where it is cut
- * off, so a model can center the picture without guessing. Curves are measured
- * by their control points, which is at most a little generous.
+ * off, so a model can center the picture without guessing.
  */
 export function framing(scene: Scene): string {
   const box = bounds(scene);
@@ -210,35 +209,10 @@ interface Box {
   maxY: number;
 }
 
-/** The part of the image a scene draws on, strokes included, or nothing when it draws nothing. */
+/** The part of the image a scene draws on, strokes and outline included, or nothing when it draws nothing. */
 function bounds(scene: Scene): Box | undefined {
-  const frame = compileScene(scene);
-  let minX = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  let minY = Number.POSITIVE_INFINITY;
-  let maxY = Number.NEGATIVE_INFINITY;
-  const reach = (x: number, y: number, r: number) => {
-    minX = Math.min(minX, x - r);
-    maxX = Math.max(maxX, x + r);
-    minY = Math.min(minY, y - r);
-    maxY = Math.max(maxY, y + r);
-  };
-  for (const item of frame.items) {
-    if (item.kind === 'dot') {
-      reach(item.x, item.y, item.radius);
-      continue;
-    }
-    const r = item.stroke / 2;
-    for (const c of item.commands) {
-      if (c.op === 'Z') continue;
-      if (c.op === 'C') {
-        reach(c.x1, c.y1, r);
-        reach(c.x2, c.y2, r);
-      }
-      reach(c.x, c.y, r);
-    }
-  }
-  return minX > maxX ? undefined : { minX, maxX, minY, maxY };
+  const box = sceneBounds(scene);
+  return box && { minX: box.x, maxX: box.x + box.width, minY: box.y, maxY: box.y + box.height };
 }
 
 function viewLabel(v: View): string {

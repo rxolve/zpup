@@ -188,6 +188,25 @@ describe('mcp: framing', () => {
     expect(texts(result.content)[0]).toContain('left 15, right 15, top 35, bottom 35.');
   });
 
+  it('measures a curve where it runs, and counts the line of an outline', async () => {
+    const arch = {
+      width: 100,
+      height: 80,
+      children: [
+        {
+          type: 'path',
+          path: [{ x: -20 }, { bezier: [{ x: -20, y: -40 }, { x: 20, y: -40 }, { x: 20 }] }],
+          stroke: 2,
+        },
+      ],
+    };
+    // The curve tops out 30 above its ends. Its control points are 10 higher.
+    const result = await renderScene({ scene: arch, svg: false });
+    expect(texts(result.content)[0]).toContain('left 29, right 29, top 9, bottom 39.');
+    const lined = await renderScene({ scene: { ...dotAt(0, 0), outline: 4 }, svg: false });
+    expect(texts(lined.content)[0]).toContain('left 36, right 36, top 26, bottom 26.');
+  });
+
   it('says so when nothing is drawn', async () => {
     const result = await renderScene({
       scene: { width: 100, height: 80, children: [] },
@@ -630,6 +649,16 @@ describe('mcp: sprite sheets that fit, and a closer look', () => {
       x: 64,
       y: 64,
     });
+  });
+
+  it('leaves room for an outline', async () => {
+    const result = await renderSprites({
+      scene: { ...ball, outline: 4 },
+      directions: 4,
+      fit: true,
+    });
+    // The ball and its outline are 28 across: 100 / (28 / 0.94).
+    expect(texts(result.content)[0]).toContain('3.36 times its size');
   });
 
   it('fits a drawing that would be cut off, and one that is off the middle', async () => {

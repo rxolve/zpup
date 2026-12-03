@@ -36,6 +36,12 @@ importers:
         specifier: workspace:^
         version: link:..
 
+  kit:
+    devDependencies:
+      '@zpup/core':
+        specifier: workspace:^
+        version: link:..
+
   mcp:
     dependencies:
       '@modelcontextprotocol/sdk':
@@ -47,6 +53,9 @@ importers:
       '@zpup/core':
         specifier: workspace:^
         version: link:..
+      '@zpup/kit':
+        specifier: workspace:^
+        version: link:../kit
       '@zpup/motion':
         specifier: workspace:^
         version: link:../motion
