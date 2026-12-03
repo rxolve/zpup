@@ -33,6 +33,11 @@ export interface DotItem {
   /** Depth of the dot's center; larger is closer. */
   readonly depth: number;
   readonly nodeId: string | undefined;
+  /**
+   * The ids of the nodes the node sits in and its own, outermost first.
+   * Nodes without an id are left out, so it is empty when none has one.
+   */
+  readonly nodePath: readonly string[];
 }
 
 /** A stroked and/or filled path. */
@@ -48,6 +53,11 @@ export interface PathItem {
   /** Mean depth of the outline; larger is closer. */
   readonly depth: number;
   readonly nodeId: string | undefined;
+  /**
+   * The ids of the nodes the node sits in and its own, outermost first.
+   * Nodes without an id are left out, so it is empty when none has one.
+   */
+  readonly nodePath: readonly string[];
 }
 
 export type DrawItem = DotItem | PathItem;
@@ -146,6 +156,7 @@ export function joinPieces(pieces: readonly Piece[], order: readonly number[]): 
           soft: 'ball',
           depth,
           nodeId: first.nodeId,
+          nodePath: first.nodePath,
         });
       }
       continue;
@@ -159,6 +170,7 @@ export function joinPieces(pieces: readonly Piece[], order: readonly number[]): 
       soft: first.soft,
       depth,
       nodeId: first.nodeId,
+      nodePath: first.nodePath,
     });
   }
   return items;

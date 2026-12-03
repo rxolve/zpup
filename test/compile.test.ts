@@ -65,6 +65,28 @@ describe('transform composition', () => {
     expect(frame.items).toEqual([]);
   });
 
+  it('names the nodes each item sits in, outermost first', () => {
+    const frame = compileScene({
+      ...base,
+      children: [
+        group({
+          id: 'cat',
+          children: [
+            // A group without an id adds nothing to the path.
+            group({ children: [dot({ id: 'eye', stroke: 4, translate: { x: -20 } })] }),
+            dot({ stroke: 4 }),
+          ],
+        }),
+        dot({ stroke: 4, translate: { x: 20 } }),
+      ],
+    });
+    const byX = [...frame.items].sort((a, b) =>
+      a.kind === 'dot' && b.kind === 'dot' ? a.x - b.x : 0,
+    );
+    expect(byX.map((i) => i.nodePath)).toEqual([['cat', 'eye'], ['cat'], []]);
+    expect(byX.map((i) => i.nodeId)).toEqual(['eye', undefined, undefined]);
+  });
+
   it('projects a rect to path commands', () => {
     const frame = compileScene({
       ...base,

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+A way to find a node's shapes in the picture. It is off by default, and without it the output is the same as before.
+
+- `nodeIds: true` in the options of `renderSvg` and `frameToSvg`: every drawn element gets a `data-node` attribute with the ids of the nodes it sits in and its own, outermost first, separated by spaces. `[data-node~="cat"]` then selects everything drawn for the node `cat`, whatever is nested in it included, so a page can style it, move it or tell what was clicked. The outline's copy of each shape carries it too.
+- Each item of a `Frame` has a new field, `nodePath`, with the same ids as a list. `nodeId` is as before.
+
 ## 1.1.0
 
 Two options for the look of a picture. Both are off by default, and a scene without them draws exactly as before.

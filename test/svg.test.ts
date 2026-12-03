@@ -6,6 +6,7 @@ import {
   dot,
   ellipse,
   frameToSvg,
+  group,
   path,
   rect,
   renderSvg,
@@ -108,6 +109,14 @@ describe('renderSvg', () => {
     expect(both.message).toMatch(/^Invalid Zpup scene and SVG options \(2 problems\)/);
     const frame = compileScene(scene);
     expect(thrown(() => frameToSvg(frame, { precision: 11 }))).toBeInstanceOf(ZpupValidationError);
+    const quoted = thrown(() =>
+      renderSvg(scene, { nodeIds: 'true' } as unknown as SvgOptions),
+    ) as ZpupValidationError;
+    expect(quoted.issues[0]).toMatchObject({
+      path: 'options.nodeIds',
+      pathSegments: ['options', 'nodeIds'],
+      hint: 'Remove the quotes: true.',
+    });
   });
 
   it('honors precision', () => {
@@ -119,6 +128,49 @@ describe('renderSvg', () => {
     expect(renderSvg(scene, { precision: 0 })).toContain('cx="5"');
     expect(renderSvg(scene, { precision: 3 })).toContain('cx="5.333"');
     expect(() => renderSvg(scene, { precision: 1.5 })).toThrow(ZpupValidationError);
+  });
+
+  it('writes node ids only when asked', () => {
+    const scene: Scene = {
+      width: 60,
+      height: 40,
+      children: [
+        group({
+          id: 'cat',
+          children: [
+            dot({ id: 'head', stroke: 10, translate: { x: -15 } }),
+            rect({ width: 8, height: 8, fill: true, stroke: 0, translate: { x: 15 } }),
+          ],
+        }),
+        dot({ stroke: 4, translate: { y: 12 } }),
+      ],
+    };
+    const plain = renderSvg(scene);
+    expect(plain).not.toContain('data-node');
+    expect(renderSvg(scene, { nodeIds: false })).toBe(plain);
+    const svg = renderSvg(scene, { nodeIds: true });
+    expect(svg).toContain('<circle cx="15" cy="20" r="5" fill="#333" data-node="cat head"/>');
+    expect(svg).toMatch(/<path d="[^"]+" fill="#333" data-node="cat"\/>/);
+    // The dot outside the group has no id on its path, so it gets no attribute.
+    expect(svg.match(/data-node=/g)).toHaveLength(2);
+    // Nothing else in the picture changes.
+    expect(svg.replace(/ data-node="[^"]*"/g, '')).toBe(plain);
+  });
+
+  it('marks a tube and the outline with their node, and escapes the id', () => {
+    const scene: Scene = {
+      width: 60,
+      height: 40,
+      shading: 'cel',
+      outline: 2,
+      children: [path({ id: 'a "tail" & more', path: [{ x: -10 }, { x: 10 }], stroke: 6 })],
+    };
+    const svg = renderSvg(scene, { nodeIds: true });
+    const attribute = 'data-node="a &quot;tail&quot; &amp; more"';
+    // Once on the outline's copy of the line, once on the group that holds the tube's strokes.
+    expect(svg.split(attribute)).toHaveLength(3);
+    expect(svg).toContain(`stroke-linejoin="round" ${attribute}><path`);
+    expect(svg.replace(/ data-node="[^"]*"/g, '')).toBe(renderSvg(scene));
   });
 });
 

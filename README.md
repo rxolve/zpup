@@ -217,6 +217,38 @@ const head = [
 ];
 ```
 
+### Finding a node in the SVG
+
+The SVG is flat. A node's shapes are sorted in among everyone else's, and one shape can come out as several elements (a ring that passes around a ball, the strokes of a shaded tube), so no element stands for a node. With `nodeIds: true`, every drawn element names the node it came from:
+
+```ts
+const svg = renderSvg(scene, { nodeIds: true });
+// <circle cx="80" cy="80" r="45" fill="#f4c95d" data-node="head"/>
+// <circle cx="48.59" cy="72" r="5" fill="#222" data-node="head left-eye"/>
+// <path d="M49.56 92C…" fill="none" stroke="#222" … data-node="head smile"/>
+```
+
+`data-node` holds the ids of the nodes the element sits in and its own, outermost first, separated by spaces. With the SVG inline in a page, `~=` picks out a node together with everything nested in it:
+
+```css
+[data-node~="head"] {
+  opacity: 0.3;
+}
+```
+
+```ts
+picture.addEventListener('click', (event) => {
+  const ids = (event.target as Element).getAttribute('data-node')?.split(' ') ?? [];
+  // ['head', 'left-eye'] for a click on the left eye
+});
+```
+
+- An element whose nodes have no id gets no attribute. Without the option the output is the same as before.
+- The outline's copy of each shape carries the attribute too, so hiding a node hides its part of the line.
+- Write ids without spaces. A space separates two ids here, so `"left eye"` reads as `left` and `eye`.
+- Every item of the `Frame` from `compileScene` has the same list as `nodePath`.
+- `renderSpinSvg` does not take this option.
+
 ### Turning in place
 
 A scene can also be shown turning. `renderSpinSvg` returns an SVG that turns the scene one full rotation, forever, using SMIL animation. It needs no JavaScript, so it also plays inside an `<img>` tag and in a GitHub README. It suits small scenes; the file grows quickly with the number of shapes (see the limits below).

@@ -47,6 +47,8 @@ export interface Piece {
   readonly stroke: number;
   readonly fill: boolean;
   readonly nodeId: string | undefined;
+  /** The ids of the nodes the node sits in and its own, outermost first; nodes without an id are left out. */
+  readonly nodePath: readonly string[];
   /** Location of the node in the input, for messages. */
   readonly location: Path;
   /** The outline approximated by straight lines, for depth analysis. */
@@ -142,12 +144,18 @@ export function compilePieces(s: NormalizedScene, rotate: Vec3 = s.rotate): Piec
   const pieces: Piece[] = [];
   let shapeCount = 0;
   let solidCount = 0;
-  const visit = (node: NormalizedNode, parent: Matrix, parentModel: Matrix) => {
+  const visit = (
+    node: NormalizedNode,
+    parent: Matrix,
+    parentModel: Matrix,
+    parentPath: readonly string[],
+  ) => {
     if (!node.visible) return;
     const local = localMatrix(node.translate, node.rotate, node.scale);
     const world = compose(parent, local);
     const model = compose(parentModel, local);
-    const base = { nodeId: node.id, location: node.location };
+    const nodePath = node.id === undefined ? parentPath : [...parentPath, node.id];
+    const base = { nodeId: node.id, nodePath, location: node.location };
     if (node.shape) {
       const { color, fill, backface } = node.shape;
       const stroke = node.shape.stroke * strokeScale(world);
@@ -227,10 +235,10 @@ export function compilePieces(s: NormalizedScene, rotate: Vec3 = s.rotate): Piec
         });
       }
     }
-    for (const child of node.children) visit(child, world, model);
+    for (const child of node.children) visit(child, world, model, nodePath);
   };
   const view = viewMatrix(s, rotate);
-  for (const child of s.children) visit(child, view, IDENTITY);
+  for (const child of s.children) visit(child, view, IDENTITY, []);
   return pieces;
 }
 
