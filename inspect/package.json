@@ -1,0 +1,54 @@
+{
+  "name": "@zpup/inspect",
+  "version": "0.1.0",
+  "description": "Ask a Zpup picture what shows: how much of each node is visible, where it is, what is at a point, and where two pictures differ.",
+  "license": "MIT",
+  "author": "rxolve",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rxolve/zpup.git",
+    "directory": "inspect"
+  },
+  "homepage": "https://github.com/rxolve/zpup/tree/main/inspect#readme",
+  "bugs": {
+    "url": "https://github.com/rxolve/zpup/issues"
+  },
+  "keywords": [
+    "zpup",
+    "svg",
+    "3d",
+    "occlusion",
+    "visibility",
+    "hit-test"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "pnpm --dir .. run build && rm -rf dist && tsc -p tsconfig.build.json",
+    "prepublishOnly": "pnpm run build"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@zpup/core": "workspace:^"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "@zpup/core": "workspace:^"
+  }
+}

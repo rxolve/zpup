@@ -246,7 +246,7 @@ picture.addEventListener('click', (event) => {
 - An element whose nodes have no id gets no attribute. Without the option the output is the same as before.
 - The outline's copy of each shape carries the attribute too, so hiding a node hides its part of the line.
 - Write ids without spaces. A space separates two ids here, so `"left eye"` reads as `left` and `eye`.
-- Every item of the `Frame` from `compileScene` has the same list as `nodePath`.
+- Every item of the `Frame` from `compileScene` has the same list as `nodePath`. [`@zpup/inspect`](inspect/README.md) reads it to say how much of each node shows in the picture, where it is, what is at a point and where two pictures differ.
 - `renderSpinSvg` does not take this option.
 
 ### Turning in place
@@ -326,17 +326,17 @@ pnpm example     # writes the pictures in examples/
 pnpm playground:build  # builds the playground into playground/dist/, servable as static files
 ```
 
-The repository holds two more packages: the MCP server in [`mcp/`](mcp) and `@zpup/motion` in [`motion/`](motion). `pnpm --dir mcp build` builds all three, and their tests run with the rest.
+The repository holds three more packages: the MCP server in [`mcp/`](mcp), `@zpup/motion` in [`motion/`](motion) and `@zpup/inspect` in [`inspect/`](inspect). Each is built with `pnpm --dir <folder> build`, which builds what it depends on first, and their tests run with the rest.
 
 ### Releasing
 
-Raise the version in `package.json` (for the server, in `mcp/package.json` and both places in `mcp/server.json`; for `@zpup/motion`, in `motion/package.json`), add the changes to that package's changelog, and push a tag:
+Raise the version in `package.json` (for the server, in `mcp/package.json` and both places in `mcp/server.json`; for `@zpup/motion` and `@zpup/inspect`, in the `package.json` of their folders), add the changes to that package's changelog, and push a tag:
 
 ```bash
 git tag v1.0.1 && git push origin v1.0.1
 ```
 
-[The release workflow](.github/workflows/release.yml) then publishes whatever version is not out yet: `@zpup/core`, `@zpup/motion` and `@zpup/mcp` to npm, and the server's entry to the MCP Registry. It uses no tokens; npm trusts the workflow by name. A tag starting with `mcp-v` or `motion-v` does the same, for a release of that package alone.
+[The release workflow](.github/workflows/release.yml) then publishes whatever version is not out yet: `@zpup/core`, `@zpup/motion`, `@zpup/inspect` and `@zpup/mcp` to npm, and the server's entry to the MCP Registry. It uses no tokens; npm trusts the workflow by name. A tag starting with `mcp-v`, `motion-v` or `inspect-v` does the same, for a release of that package alone.
 
 ## Credits
 

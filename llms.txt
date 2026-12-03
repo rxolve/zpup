@@ -19,7 +19,7 @@ renderSpinSvg(scene, options?)     // -> "<svg ...>" that turns the scene foreve
 
 `renderSvg`, `renderSpinSvg` and `compileScene` throw `ZpupValidationError` on an invalid scene or option. Its `message` lists every problem; `issues` has `{ path, pathSegments, expected, received, hint, detail, message }` for each (`detail` is `message` without the path).
 
-`renderSvg` options: `precision?` (integer 0..10, default 2: decimals kept in coordinates) and `nodeIds?` (boolean, default false). With `nodeIds: true` every drawn element gets a `data-node` attribute: the ids of the nodes it sits in and its own, outermost first, separated by spaces (`data-node="head smile"`). `[data-node~="head"]` then selects everything drawn for the node `head`, nested nodes included. Elements whose nodes have no id get no attribute. Use ids without spaces with it. Each item of a `Frame` has the same list as `nodePath`. `renderSpinSvg` has no `nodeIds`.
+`renderSvg` options: `precision?` (integer 0..10, default 2: decimals kept in coordinates) and `nodeIds?` (boolean, default false). With `nodeIds: true` every drawn element gets a `data-node` attribute: the ids of the nodes it sits in and its own, outermost first, separated by spaces (`data-node="head smile"`). `[data-node~="head"]` then selects everything drawn for the node `head`, nested nodes included. Elements whose nodes have no id get no attribute. Use ids without spaces with it. Each item of a `Frame` has the same list as `nodePath`. `renderSpinSvg` has no `nodeIds`. The package `@zpup/inspect` reads a `Frame`: `inspectFrame(frame)` says how much of each node with an id shows and where it is, `nodeAt(frame, x, y)` what is at a point, and `compareFrames(a, b)` where two pictures differ.
 
 ## Conventions
 
