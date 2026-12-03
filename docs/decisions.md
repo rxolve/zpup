@@ -292,6 +292,24 @@ A flipbook also jumps from frame to frame, while the keyframed version moves smo
 
 **Possible size reduction, not done.** The `<use>` lists are about a quarter of the file (722 references for the pup). Adjacent epochs usually differ by one swapped pair, so one sequence of references that contains every epoch's order as a subsequence (a common supersequence) would need only about 75 references for the pup. Each reference that is not always visible would then need its own visibility animation, roughly 100 bytes each, so the raw saving would be around 6 KB and the gzipped saving smaller, since the repeated lists compress well. Not worth the extra complexity yet.
 
+**`renderSpinSvg` stays in `@zpup/core`.** (reviewed for 2.0; may change when `@zpup/motion` can do the same)
+Turning is motion, and the plan for the packages left a question for 2.0: move the function to `@zpup/motion` and make the library smaller. Measured, the move gains little and costs a contract.
+What it gains is nothing for a program that is bundled. The package has no side effects, so a bundle that imports `renderSvg` is 58.7 KB with the function in the package or out of it. All of the library in one bundle would go from 78.8 KB to 66.9 KB (28.3 KB to 24.2 KB gzipped), and loaded file by file with no bundler, `spin.js` is 31.8 KB of 208.5 KB.
+What it costs: the function is not a layer on top of the library. It uses 20 names from seven modules that are not exported, among them the pieces a scene compiles to, the constraints between overlapping pairs, the gradients of soft shading and the normalized scene. Bundled alone it is 67.4 KB, of which 54 KB is what `renderSvg` uses too. So it cannot be copied into another package, and moving it means exporting those names. They would then be something 2.x has to keep still, or the two packages would have to be released in step.
+The other way to a smaller library is to drop the function and turn a scene with `renderMotionSvg`, which needs nothing from inside. That was measured with the check used for the moves above: both files paused at 60 moments in Chrome and compared with `renderSvg` at the same angle, drawn at twice the size, counting pixels that differ by more than 40 of 255 in a channel. With 36 drawings a turn:
+
+| scene             | `renderSpinSvg` | median | worst | `renderMotionSvg` | median | worst |
+| ----------------- | --------------- | ------ | ----- | ----------------- | ------ | ----- |
+| pup               | 42.4 KB         | 136    | 424   | 40.1 KB           | 146    | 3,089 |
+| pup, soft shading | 86.1 KB         | 185    | 463   | 54.2 KB           | 201    | 3,888 |
+| pup, outline      | 81.7 KB         | 393    | 792   | 73.5 KB           | 389    | 3,443 |
+| robot             | 221.0 KB        | 398    | 930   | 143.8 KB          | 449    | 6,669 |
+| lighthouse        | 129.4 KB        | 127    | 240   | 73.7 KB           | 104    | 287   |
+
+The pup is 230,400 pixels at that size and the other two 288,000. The general function writes the smaller file every time, and at the median the two are equally near, since both move a shape in a straight line between drawings 10 degrees apart. The worst moments are where they differ. `renderSpinSvg` finds where one shape passes in front of another to half a degree and switches there. `renderMotionSvg` switches at its next drawing, so a figure whose parts pass each other shows a part on the wrong side for a moment. More drawings do not close the gap: with 72 the pup is at 665 against 69, and with 144 at 598 against 61. For the lighthouse, whose solids do not pass each other, the general function is as near at 57% of the size.
+So the function stays, in 2.0 as well, unless `renderMotionSvg` learns to place a switch of order between two drawings and comes down to the same worst moments. Then the turn could leave the library with nothing exported in exchange. Until then the README of `@zpup/motion` has the table, for a caller whose scene is like the lighthouse.
+What every caller pays is `renderSvg`, and that size now has a ceiling. A test bundles and minifies a program that imports it alone and fails over 60 KB, so a change that grows it has to raise the number where it is seen. The same test checks that the turning animation and the warnings are left out of such a bundle. It finds the bundler through the test runner, which is built on it, so nothing was added to the dependencies.
+
 ## Packages
 
 **What can be done by writing a scene is not added to the scene format.** (settled in approach)
