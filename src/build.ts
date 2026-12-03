@@ -10,6 +10,7 @@ import type {
   CylinderNode,
   DotNode,
   EllipseNode,
+  EllipsoidNode,
   GroupNode,
   HemisphereNode,
   PathNode,
@@ -92,4 +93,12 @@ export function cone(options: Options<ConeNode>): ConeNode {
 /** Half a sphere with its dome toward +z. `rotate: { x: 90 }` points it up. */
 export function hemisphere(options: Options<HemisphereNode>): HemisphereNode {
   return node('hemisphere', options);
+}
+
+/**
+ * A ball with its own size along each axis: an egg, a bean, a pebble. Unlike
+ * a `dot`, it is squashed and stretched by `scale`.
+ */
+export function ellipsoid(options: Options<EllipsoidNode>): EllipsoidNode {
+  return node('ellipsoid', options);
 }

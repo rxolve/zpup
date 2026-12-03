@@ -4,6 +4,7 @@
 
 - The code that applies `changes`, `pose` and `poses` now comes from `@zpup/motion`, a new dependency, so that a program can make the same poses without the server. What the tools take and answer is the same.
 - The box around a drawing now comes from `@zpup/kit`, a new dependency. Curves are measured where they run and not by their control points, and the line of `outline` is counted. So the space reported around a drawing with curves can be a little larger than before, and `fit` leaves room for an outline.
+- The tool descriptions name `ellipsoid`, the node `@zpup/core` gets in its next version. The reference comes from the library that is installed, so it describes the node once that version is.
 
 ## 0.5.0
 

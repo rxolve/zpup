@@ -32,9 +32,9 @@ export interface NormalizedNode {
   readonly scale: Vec3;
   readonly visible: boolean;
   readonly children: readonly NormalizedNode[];
-  /** Drawing options of a flat shape; undefined for groups and solids. */
+  /** Drawing options of a flat shape; undefined for groups, solids and ellipsoids. */
   readonly shape: NormalizedShape | undefined;
-  /** Drawing options of a solid; undefined for everything else. */
+  /** Drawing options of a solid or an ellipsoid; undefined for everything else. */
   readonly solid: NormalizedSolid | undefined;
 }
 
@@ -73,10 +73,13 @@ const NODE_TYPES: readonly NodeType[] = [
   'cylinder',
   'cone',
   'hemisphere',
+  'ellipsoid',
 ];
-const SOLID_TYPES: readonly SolidKind[] = ['box', 'pyramid', 'cylinder', 'cone', 'hemisphere'];
+/** The solids with faces. An ellipsoid is drawn like one and takes none of their options. */
+type FacedKind = Exclude<SolidKind, 'ellipsoid'>;
+const SOLID_TYPES: readonly FacedKind[] = ['box', 'pyramid', 'cylinder', 'cone', 'hemisphere'];
 
-function isSolid(type: NodeType): type is SolidKind {
+function isSolid(type: NodeType): type is FacedKind {
   return (SOLID_TYPES as readonly string[]).includes(type);
 }
 
@@ -93,6 +96,7 @@ interface TypeAlias {
 }
 
 const DOT = '{ "type": "dot", "stroke": 20 }';
+const EGG = 'Give it a "width", a "height" and a "depth".';
 const polygonOf = (sides: number): TypeAlias => ({
   type: 'polygon',
   direct: false,
@@ -194,6 +198,9 @@ const TYPE_ALIASES: Readonly<Record<string, TypeAlias>> = {
     direct: true,
     hint: 'Give it a "diameter" and a "length".',
   },
+  egg: { type: 'ellipsoid', direct: true, hint: EGG },
+  ovoid: { type: 'ellipsoid', direct: true, hint: EGG },
+  spheroid: { type: 'ellipsoid', direct: true, hint: EGG },
   dome: { type: 'hemisphere', direct: true, hint: 'Give it a "diameter".' },
   halfsphere: { type: 'hemisphere', direct: true, hint: 'Give it a "diameter".' },
   wedge: {
@@ -241,6 +248,7 @@ const KEYS_BY_TYPE: Readonly<Record<NodeType, readonly string[]>> = {
   cylinder: [...SOLID_KEYS, 'diameter', 'length', ...FACE_KEYS.cylinder],
   cone: [...SOLID_KEYS, 'diameter', 'length', 'tipDiameter', ...FACE_KEYS.cone],
   hemisphere: [...SOLID_KEYS, 'diameter', ...FACE_KEYS.hemisphere],
+  ellipsoid: [...NODE_KEYS, 'color', 'diameter', 'width', 'height', 'depth'],
 };
 const ALL_NODE_KEYS = [...new Set(NODE_TYPES.flatMap((t) => KEYS_BY_TYPE[t]))];
 const SCENE_KEYS = [
@@ -597,8 +605,16 @@ function checkKeys(
 /** Hints for options that are easy to get wrong on a particular node type. */
 function keyHint(type: NodeType, key: string): string | undefined {
   const round = type === 'cylinder' || type === 'cone' || type === 'hemisphere';
-  if (key === 'radius' && (type === 'ellipse' || round))
+  if (key === 'radius' && (type === 'ellipse' || type === 'ellipsoid' || round))
     return 'Use "diameter" (twice the radius).';
+  if (type === 'ellipsoid') {
+    if (key === 'stroke')
+      return 'An ellipsoid has no outline and is exactly as large as its sizes. Set "diameter", or "width", "height" and "depth".';
+    if (key === 'length') return 'An ellipsoid\'s size along the local z axis is "depth".';
+    if (key === 'fill') return 'An ellipsoid is always filled. Remove "fill".';
+    if (key === 'shade' || key === 'inside' || /face$/i.test(key))
+      return 'An ellipsoid has no faces and is painted in "color" all over. For shading, set "shading": "soft" on the scene.';
+  }
   if ((type === 'cylinder' || type === 'cone') && (key === 'height' || key === 'depth')) {
     return 'Use "length", the size along the local z axis. Add "rotate": { "x": 90 } to stand it up.';
   }
@@ -736,43 +752,51 @@ function readPath(
   return ok && start ? { start, segments, closed } : undefined;
 }
 
-function readEllipseSize(
+/** `"a", "b" and "c"`. */
+function listed(items: readonly string[]): string {
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/**
+ * Reads the sizes of an ellipse (`width` and `height`) or an ellipsoid (those
+ * and `depth`), each of which takes one `diameter` in their place.
+ */
+function readRoundSize(
   c: Checker,
   obj: Record<string, unknown>,
   path: Path,
   nodeId: string | undefined,
-): [number, number] | undefined {
-  const hasDiameter = obj.diameter !== undefined;
-  const hasWidth = obj.width !== undefined;
-  const hasHeight = obj.height !== undefined;
+  type: 'ellipse' | 'ellipsoid',
+): number[] | undefined {
+  const keys = type === 'ellipse' ? ['width', 'height'] : ['width', 'height', 'depth'];
+  const names = listed(keys.map((k) => `"${k}"`));
   const size = { min: 0, example: '20' };
-  if (hasDiameter) {
-    if (hasWidth || hasHeight) {
+  if (obj.diameter !== undefined) {
+    if (keys.some((k) => obj[k] !== undefined)) {
       c.report(
         [...path, 'diameter'],
         nodeId,
-        'either "diameter" or "width" and "height", not both',
+        `either "diameter" or ${names}, not both`,
         obj.diameter,
-        'Remove "diameter", or remove "width" and "height".',
+        `Remove "diameter", or remove ${names}.`,
       );
       return undefined;
     }
     const d = readNumber(c, obj, 'diameter', path, nodeId, size);
-    return d === undefined ? undefined : [d, d];
+    return d === undefined ? undefined : keys.map(() => d);
   }
-  if (!hasWidth && !hasHeight) {
+  if (keys.every((k) => obj[k] === undefined)) {
     c.report(
       [...path, 'diameter'],
       nodeId,
-      'a "diameter", or a "width" and a "height"',
+      `a "diameter", or ${listed(keys.map((k) => `a "${k}"`))}`,
       undefined,
-      'For example { "type": "ellipse", "diameter": 20 }.',
+      `For example { "type": "${type}", ${type === 'ellipse' ? '"diameter": 20' : '"width": 20, "height": 30, "depth": 20'} }.`,
     );
     return undefined;
   }
-  const w = readNumber(c, obj, 'width', path, nodeId, size);
-  const h = readNumber(c, obj, 'height', path, nodeId, size);
-  return w === undefined || h === undefined ? undefined : [w, h];
+  const sizes = keys.map((k) => readNumber(c, obj, k, path, nodeId, size));
+  return sizes.includes(undefined) ? undefined : (sizes as number[]);
 }
 
 function readNode(c: Checker, input: unknown, path: Path): NormalizedNode | undefined {
@@ -866,7 +890,34 @@ function readNode(c: Checker, input: unknown, path: Path): NormalizedNode | unde
   const shapeType = type;
   let shape: NormalizedShape | undefined;
   let solid: NormalizedSolid | undefined;
-  if (shapeType !== 'group') {
+  // A node of the wrong type is asked for its sizes only when it has some of them.
+  const sized = (...keys: string[]) => !lenient || keys.some((k) => input[k] !== undefined);
+  if (shapeType === 'ellipsoid') {
+    const color = readColor(c, input, 'color', path, nodeId) ?? DEFAULT_COLOR;
+    const sizes = sized('diameter', 'width', 'height', 'depth')
+      ? readRoundSize(c, input, path, nodeId, shapeType)
+      : undefined;
+    if (sizes) {
+      const [width = 0, height = 0, depth = 0] = sizes;
+      solid = {
+        kind: shapeType,
+        width,
+        height,
+        depth,
+        ridge: 0,
+        diameter: 0,
+        length: 0,
+        tipDiameter: 0,
+        color,
+        // It has no outline, and one color: nothing of it is shaded by direction.
+        stroke: 0,
+        shade: false,
+        faces: {},
+        open: [],
+        inside: undefined,
+      };
+    }
+  } else if (shapeType !== 'group') {
     const color = readColor(c, input, 'color', path, nodeId) ?? DEFAULT_COLOR;
     const stroke =
       input.stroke === undefined
@@ -889,9 +940,9 @@ function readNode(c: Checker, input: unknown, path: Path): NormalizedNode | unde
       const closed = readBoolean(c, input, 'closed', path, nodeId, false);
       if (present('path')) geometry = readPath(c, input.path, [...path, 'path'], nodeId, closed);
     } else if (shapeType === 'ellipse') {
-      if (!lenient || ['diameter', 'width', 'height'].some((k) => input[k] !== undefined)) {
-        const ellipse = readEllipseSize(c, input, path, nodeId);
-        if (ellipse) geometry = ellipseGeometry(ellipse[0], ellipse[1]);
+      if (sized('diameter', 'width', 'height')) {
+        const ellipse = readRoundSize(c, input, path, nodeId, shapeType);
+        if (ellipse) geometry = ellipseGeometry(ellipse[0] as number, ellipse[1] as number);
       }
     } else if (shapeType === 'rect') {
       const w = dimension('width');
