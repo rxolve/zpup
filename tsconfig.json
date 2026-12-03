@@ -18,7 +18,8 @@
     "noEmit": true,
     "paths": {
       "@zpup/core": ["./src/index.ts"],
-      "@zpup/motion": ["./motion/src/index.ts"]
+      "@zpup/motion": ["./motion/src/index.ts"],
+      "@zpup/inspect": ["./inspect/src/index.ts"]
     }
   },
   "include": [
@@ -30,6 +31,8 @@
     "mcp/test",
     "motion/src",
     "motion/test",
+    "inspect/src",
+    "inspect/test",
     "playground/build.ts",
     "vitest.config.ts"
   ],
