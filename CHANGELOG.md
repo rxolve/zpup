@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `checkSceneWarnings` counts the area that is painted wrong when two shapes pass through each other. It used to count the smaller of the two areas where each is in front, which is less than what shows when the painter's order is the worse one for the pair: a ball sunk into the flat face of a hemisphere had 31% of its points in the wrong order and no warning. It has one now, and the area in the message is the area that shows the wrong shape. No picture changes.
+
 ## 1.2.0
 
 A new node, a way to find a node's shapes in the picture, and the scene format as a JSON Schema file. A scene that was valid draws exactly as before.
