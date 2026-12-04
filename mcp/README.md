@@ -118,6 +118,18 @@ The summary also says how the drawing sits in the image, for each view:
 Space around the drawing, in pixels: left 85, right -5, top -10, bottom 70. It is cut off at the right by 5 and the top by 10.
 ```
 
+After `changes`, the summary also says two things that a picture cannot show, and only when they happen:
+
+```
+These changes did not change the picture: it is exactly as it was before them. Check that each path names the shape you meant and that each value is a new one.
+```
+
+```
+Changed but not seen in this picture, because other shapes are in front: #right-eye, #right-ear. Pass views to look from other sides.
+```
+
+The first is exact: the SVG text of the picture is the same as the scene gave before the changes. It is left out when the changes only set ids. The second names every shape the changes added or altered that is drawn but wholly covered, by its id, or by its path when it has none. A group counts by everything in it, so turning a figure does not list its far side. With `views`, a shape is named only when it shows in none of them. A shape outside the image is left to the warning about it, and nothing is said while a `pose` is drawn.
+
 SVG text is sent back only up to 30 KB in all. Past that, pass `save_to`.
 
 ### `render_spin`

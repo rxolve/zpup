@@ -3,9 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import type { Change } from '@zpup/motion';
 import { describe, expect, it } from 'vitest';
 import { lighthouse } from '../../examples/lighthouse.ts';
 import { createServer, REFERENCE_URI } from '../src/create.ts';
+import { changedNodes } from '../src/observe.ts';
 import {
   type Content,
   checkSceneTool,
@@ -751,6 +753,192 @@ describe('mcp: a pose in render_scene', () => {
     });
     expect(result.isError).toBe(true);
     expect(texts(result.content)[0]).toMatch(/^pose: .*no shape has the id "tail"/);
+  });
+});
+
+/**
+ * A small ball straight behind a large one, and a third beside them. From the
+ * front the small one is covered, and from the side it shows.
+ */
+const hiding = {
+  width: 200,
+  height: 120,
+  children: [
+    { type: 'dot', id: 'back', stroke: 20, color: '#06c', translate: { z: -60 } },
+    { type: 'dot', id: 'front', stroke: 60, color: '#e62' },
+    { type: 'dot', id: 'side', stroke: 20, color: '#3a3', translate: { x: 70 } },
+  ],
+};
+
+describe('mcp: what changes did to the picture', () => {
+  const NOTHING = 'These changes did not change';
+  const UNSEEN = 'Changed but not seen';
+
+  /** Draws `hiding` with changes and returns the summary. */
+  async function summaryOf(args: Parameters<typeof renderScene>[0], scene: unknown = hiding) {
+    const memory: Memory = {};
+    await renderScene({ scene, svg: false, preview_size: 64 }, memory);
+    const result = await renderScene({ svg: false, preview_size: 64, ...args }, memory);
+    expect(result.isError).toBeUndefined();
+    return texts(result.content)[0] as string;
+  }
+
+  it('says so when the changes made no difference', async () => {
+    const summary = await summaryOf({
+      changes: [{ op: 'set', path: '#front.color', value: '#e62' }],
+    });
+    expect(summary).toContain(
+      'These changes did not change the picture: it is exactly as it was before them.',
+    );
+    expect(summary).not.toContain(UNSEEN);
+  });
+
+  it('says nothing of a change that shows', async () => {
+    const summary = await summaryOf({
+      changes: [{ op: 'set', path: '#front.color', value: '#333' }],
+    });
+    expect(summary).not.toContain(NOTHING);
+    expect(summary).not.toContain(UNSEEN);
+  });
+
+  it('says nothing when only ids are set, which is not meant to show', async () => {
+    const summary = await summaryOf({
+      changes: [
+        { op: 'set', path: 'children[2].id', value: 'beside' },
+        { op: 'set', path: '/children/1/id', value: 'middle' },
+      ],
+    });
+    expect(summary).not.toContain(NOTHING);
+  });
+
+  it('says so when a view angle is set while views are drawn in its place', async () => {
+    const summary = await summaryOf({
+      changes: [{ op: 'set', path: 'rotate', value: { y: 40 } }],
+      views: [{ y: 0 }, { y: 90 }],
+    });
+    expect(summary).toContain('These changes did not change any of the 2 pictures');
+  });
+
+  it('names a changed shape that the others cover', async () => {
+    const summary = await summaryOf({
+      changes: [
+        { op: 'set', path: '#back.color', value: '#fc0' },
+        { op: 'set', path: '#side.color', value: '#fc0' },
+      ],
+    });
+    expect(summary).toContain(
+      'Changed but not seen in this picture, because other shapes are in front: #back. Pass views to look from other sides.',
+    );
+    expect(summary).not.toContain(NOTHING);
+  });
+
+  it('does the same when the scene is sent with the changes', async () => {
+    const result = await renderScene({
+      scene: hiding,
+      changes: [{ op: 'set', path: '#back.stroke', value: 24 }],
+      svg: false,
+      preview_size: 64,
+    });
+    expect(texts(result.content)[0]).toContain(`${UNSEEN} in this picture`);
+  });
+
+  it('names a shape that has no id by its path', async () => {
+    const summary = await summaryOf({
+      changes: [
+        { op: 'remove', path: '#side' },
+        {
+          op: 'append',
+          path: 'children',
+          value: { type: 'dot', stroke: 10, translate: { z: -90 } },
+        },
+      ],
+    });
+    expect(summary).toContain('are in front: children[2].');
+  });
+
+  it('leaves out a shape that shows in one of the views', async () => {
+    const changes = [{ op: 'set' as const, path: '#back.color', value: '#fc0' }];
+    const turned = await summaryOf({ changes, views: [{ y: 0 }, { y: 90 }] });
+    expect(turned).not.toContain(UNSEEN);
+    const rolled = await summaryOf({ changes, views: [{ z: 0 }, { z: 90 }] });
+    expect(rolled).toContain(
+      'Changed but not seen in any of these 2 pictures, because other shapes are in front: #back. A shape inside another one shows from no side.',
+    );
+  });
+
+  it('counts a group by everything in it', async () => {
+    const [back, front, side] = hiding.children;
+    const grouped = {
+      ...hiding,
+      children: [{ type: 'group', id: 'pair', children: [back, side] }, front],
+    };
+    const summary = await summaryOf(
+      { changes: [{ op: 'set', path: '#pair.translate', value: { y: 5 } }] },
+      grouped,
+    );
+    expect(summary).not.toContain(UNSEEN);
+    expect(summary).not.toContain(NOTHING);
+  });
+
+  it('leaves a shape outside the image to the warning about it', async () => {
+    const summary = await summaryOf({
+      changes: [{ op: 'set', path: '#side.translate', value: { x: 900 } }],
+    });
+    expect(summary).not.toContain(UNSEEN);
+    expect(summary).toContain('outside');
+  });
+
+  it('says nothing while a pose is drawn over the changes', async () => {
+    const summary = await summaryOf({
+      changes: [{ op: 'set', path: '#back.color', value: '#fc0' }],
+      pose: [{ op: 'set', path: '#side.color', value: '#fc0' }],
+    });
+    expect(summary).not.toContain(UNSEEN);
+    expect(summary).not.toContain(NOTHING);
+  });
+
+  it('finds the nodes that changes added or altered, wherever they end up', () => {
+    const tree = {
+      width: 100,
+      height: 100,
+      children: [
+        { type: 'dot', id: 'a', stroke: 10 },
+        {
+          type: 'group',
+          id: 'g',
+          children: [
+            { type: 'dot', id: 'b', stroke: 10 },
+            { type: 'dot', id: 'c', stroke: 10, translate: { x: 1, y: 2 } },
+          ],
+        },
+        { type: 'dot', id: 'd', stroke: 10 },
+      ],
+    };
+    const places = (changes: Change[]) => changedNodes(tree, changes);
+    const dot = { type: 'dot', stroke: 4 };
+
+    // A node inside a group, and not the group around it.
+    expect(places([{ op: 'set', path: '#c.color', value: 'red' }])).toEqual([[1, 1]]);
+    // A value that was there already, in any order of its keys.
+    expect(places([{ op: 'set', path: '#c.translate', value: { y: 2, x: 1 } }])).toEqual([]);
+    expect(places([{ op: 'set', path: '#g.id', value: 'g' }])).toEqual([]);
+    // A place that a later change moves.
+    expect(
+      places([
+        { op: 'set', path: 'children[2].stroke', value: 20 },
+        { op: 'remove', path: 'children[0]' },
+      ]),
+    ).toEqual([[1]]);
+    // A removed node is nowhere, and what stays is not altered by it.
+    expect(places([{ op: 'remove', path: '#b' }])).toEqual([]);
+    // New nodes: put in, added at the end, put in place of another.
+    expect(places([{ op: 'insert', path: 'children[1]', value: dot }])).toEqual([[1]]);
+    expect(places([{ op: 'append', path: '#g.children', value: dot }])).toEqual([[1, 2]]);
+    expect(places([{ op: 'set', path: 'children[0]', value: dot }])).toEqual([[0]]);
+    // A copy is one node, with what is inside it.
+    expect(places([{ op: 'copy', path: '#g', value: { translate: { x: 30 } } }])).toEqual([[3]]);
+    // The scene's own values are not a node.
+    expect(places([{ op: 'set', path: 'rotate', value: { y: 30 } }])).toEqual([]);
   });
 });
 
