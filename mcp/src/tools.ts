@@ -17,6 +17,7 @@ import {
 } from '@zpup/core';
 import { sceneBounds } from '@zpup/kit';
 import { applyChanges, type Change, ChangeError } from '@zpup/motion';
+import { observeChanges } from './observe.ts';
 import { svgToExactPng, svgToPng } from './png.ts';
 import { readReference } from './reference.ts';
 
@@ -126,7 +127,7 @@ const NO_SCENE =
 function resolve(
   args: { scene?: unknown; changes?: Change[] | undefined },
   memory: Memory,
-): { scene: Scene; note: string } | { error: ToolResult } {
+): { scene: Scene; note: string; before: unknown } | { error: ToolResult } {
   let base: unknown;
   const sent = args.scene !== undefined;
   if (sent) {
@@ -140,6 +141,8 @@ function resolve(
   }
 
   const changes = args.changes ?? [];
+  // The scene the changes are applied to, kept to say what they did to the picture.
+  const before = changes.length > 0 ? base : undefined;
   if (changes.length > 0) {
     try {
       base = applyChanges(base, changes);
@@ -160,7 +163,7 @@ function resolve(
       : sent
         ? ''
         : 'Used the remembered scene. ';
-  return { scene: base as Scene, note };
+  return { scene: base as Scene, note, before };
 }
 
 function warningsOf(scenes: readonly Scene[]): string[] {
@@ -319,6 +322,17 @@ export function renderScene(args: RenderSceneArgs, memory: Memory = {}): Promise
       summary += `\nThe SVG is too long to send back here (over ${kb(INLINE_SVG_LIMIT)}). Pass save_to to write it to a file.`;
     }
     if (!views) summary += `\n${framing(base)}`;
+    // A pose is drawn over the changes, so what the changes did cannot be told apart from it.
+    if (found.before !== undefined && pose.length === 0) {
+      const seen = observeChanges(
+        found.before,
+        args.changes ?? [],
+        scenes,
+        svgs,
+        views !== undefined,
+      );
+      if (seen) summary += `\n${seen}`;
+    }
     summary += warningText(warningsOf(scenes));
 
     const content: Content[] = [text(summary)];
