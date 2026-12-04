@@ -787,6 +787,46 @@ describe('mcp: over the protocol', () => {
     expect((read.contents[0] as { text: string }).text).toMatch(/^# Zpup/);
   });
 
+  /**
+   * A client puts the whole tool list in front of its model in every
+   * conversation, so every user pays for its length, as for the size of the
+   * library. It is counted in characters of the JSON, because tokens differ
+   * from model to model. Raising the number is a decision: the changelog says
+   * what the list gained for it.
+   */
+  const TOOL_LIST_CEILING = 13_500;
+
+  it('keeps the tool list under its ceiling', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    expect(JSON.stringify(tools).length).toBeLessThanOrEqual(TOOL_LIST_CEILING);
+  });
+
+  it('explains a change in one place and checks it the same way in all five', async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    type Schema = { properties?: Record<string, Schema>; items?: Schema };
+    const argument = (tool: string, name: string): Schema => {
+      const found = tools.find((t) => t.name === tool)?.inputSchema as Schema | undefined;
+      return found?.properties?.[name] ?? {};
+    };
+    const places = [
+      argument('render_scene', 'changes').items,
+      argument('render_scene', 'pose').items,
+      argument('render_spin', 'changes').items,
+      argument('render_sprites', 'changes').items,
+      argument('render_sprites', 'poses').items?.items,
+    ];
+    const explained = places.filter((p) => JSON.stringify(p).includes('"description"'));
+    expect(explained).toEqual([places[0]]);
+
+    const bare = places.map((p) =>
+      JSON.parse(JSON.stringify(p, (key, value) => (key === 'description' ? undefined : value))),
+    );
+    expect(bare[0]).toMatchObject({ required: ['op', 'path'], additionalProperties: false });
+    for (const p of bare) expect(p).toEqual(bare[0]);
+  });
+
   it('draws a scene called through a client', async () => {
     const client = await connect();
     const result = await client.callTool({

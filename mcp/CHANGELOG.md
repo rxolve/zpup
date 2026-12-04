@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The tool list is shorter: 12,981 characters as JSON, from 18,323. A client puts the whole list in front of its model, and the same text was in it several times. What a change is (`op`, `path`, `value`) was explained in the five places that take one and is now explained in one, the `changes` of `render_scene`. The `changes` of `render_spin` and `render_sprites` say that they are written the same way and give one example. The lines on what a scene is were at the end of four tool descriptions and are now in `render_scene` only. The `scene` argument of every tool still says where the format is and that it can be left out. What the tools take and answer is the same.
+- A test fails when the tool list is longer than 13,500 characters.
+
 ## 0.6.0
 
 - The code that applies `changes`, `pose` and `poses` now comes from `@zpup/motion`, a new dependency, so that a program can make the same poses without the server. What the tools take and answer is the same.
