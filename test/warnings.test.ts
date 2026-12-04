@@ -152,6 +152,32 @@ describe('checkSceneWarnings', () => {
     expect(messages(balls('#E62'))).toEqual([]);
   });
 
+  it('counts the area that is painted wrong, which can be the larger of the two', () => {
+    // A ball sunk into the flat face of a hemisphere, seen from the flat side.
+    // The ball is in front of the face over about 400 square pixels and behind
+    // it only at the rim, over about 18. The face is painted last all the
+    // same, so the 400 show the face where the ball should be. Counting the
+    // smaller area left this scene, 31% of it in the wrong order, unmentioned.
+    const [warning, ...more] = checkSceneWarnings(
+      scene({
+        width: 200,
+        height: 200,
+        rotate: { x: 0, y: 180 },
+        children: [
+          { type: 'hemisphere', id: 'cap', diameter: 30, color: '#22e' },
+          { type: 'dot', id: 'ball', stroke: 40, color: '#e62', translate: { z: 15 } },
+        ],
+      }),
+    );
+    expect(more).toEqual([]);
+    expect(warning?.nodeId).toBe('cap');
+    expect(warning?.received).toBe('a shape that passes through "ball"');
+    const area = Number(warning?.hint?.match(/about (\d+) square pixels/)?.[1]);
+    expect(area).toBeGreaterThan(350);
+    expect(area).toBeLessThan(480);
+    expect(warning?.hint).not.toContain('turned');
+  });
+
   it("says at which turn shapes pass through each other when the scene's own view hides it", () => {
     // A bar through a ball, pointing at the viewer: from the front the bar is
     // on top everywhere. From the side its middle is inside the ball.

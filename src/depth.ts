@@ -921,8 +921,8 @@ const crossB = new Float64Array(CROSSING_GRID);
  * How much of the screen area two shapes both cover each one is in front of,
  * in square pixels: `a` where `a` is closer to the viewer by more than
  * `tolerance`, `b` likewise. When both are well above zero the shapes pass
- * through each other, and whichever is painted last, the smaller of the two
- * areas shows the wrong shape. The areas are estimated on a grid over the
+ * through each other, and whichever is painted last, at least the smaller of
+ * the two areas shows the wrong shape. The areas are estimated on a grid over the
  * common bounds, so they are good to a few percent of those bounds.
  */
 export function crossingAreas(

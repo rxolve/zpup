@@ -1,6 +1,6 @@
 import { parseColor } from './color.ts';
 import { compileNormalized } from './compile.ts';
-import { crossingAreas } from './depth.ts';
+import { crossingAreas, depthOrder } from './depth.ts';
 import { formatPath, type ValidationIssue } from './errors.ts';
 import {
   compilePieces,
@@ -215,7 +215,7 @@ function unshadedSolids(c: Checker, s: NormalizedScene): void {
 export interface Crossing {
   readonly a: { readonly location: Path; readonly nodeId: string | undefined };
   readonly b: { readonly location: Path; readonly nodeId: string | undefined };
-  /** Screen area, in square pixels, that shows the wrong shape whichever is painted last. */
+  /** Screen area, in square pixels, that shows the wrong shape in the order the renderer paints. */
   readonly area: number;
   /** How far the view is turned about the vertical axis from the scene's own, in degrees. */
   readonly turnDeg: number;
@@ -229,21 +229,25 @@ const CROSSING_TOLERANCE = 1.5;
 
 /**
  * Every pair of nodes of different colors whose shapes pass through each
- * other, largest wrong area first. For each pair of pieces, the wrong area is
- * the smaller of the areas where one is in front and where the other is; a
- * pair of nodes gets the sum over its pieces, at the turn where it is largest.
+ * other, largest wrong area first. Two pieces pass through each other when
+ * each is in front of the other somewhere. Their wrong area is the area where
+ * the piece painted first is in front of the piece painted over it: at least
+ * the smaller of the two areas, and the larger when the renderer's order is
+ * the worse one for the pair. A pair of nodes gets the sum over its pieces, at
+ * the turn where it is largest.
  */
 export function findCrossings(s: NormalizedScene): Crossing[] {
   const found = new Map<string, Crossing>();
   for (const turnDeg of CROSSING_TURNS_DEG) {
     const pieces = visiblePieces(compilePieces(s, { ...s.rotate, y: s.rotate.y + turnDeg }));
+    const painted = depthShapes(pieces);
     // Touching solids overlap by their rounded edges on purpose: leave the edges out.
-    const shapes = depthShapes(pieces).map((d) =>
-      d.solid === undefined ? d : { ...d, radius: 0 },
-    );
+    const shapes = painted.map((d) => (d.solid === undefined ? d : { ...d, radius: 0 }));
     const keys = pieces.map((p) => formatPath(p.location));
     const colors = pieces.map((p) => paintedColor(p).toLowerCase());
     const areas = new Map<string, { a: Piece; b: Piece; area: number }>();
+    // Where each piece comes in the order the renderer paints, found when a pair needs it.
+    let rank: number[] | undefined;
     for (let i = 0; i < pieces.length; i++) {
       for (let j = i + 1; j < pieces.length; j++) {
         if (keys[i] === keys[j] || colors[i] === colors[j]) continue;
@@ -251,8 +255,14 @@ export function findCrossings(s: NormalizedScene): Crossing[] {
         const b = pieces[j] as Piece;
         if (!piecesOverlap(a, b)) continue;
         const front = crossingAreas(shapes[i] as never, shapes[j] as never, CROSSING_TOLERANCE);
-        const wrong = Math.min(front.a, front.b);
-        if (wrong <= 0) continue;
+        if (Math.min(front.a, front.b) <= 0) continue;
+        if (!rank) {
+          rank = [];
+          const order = depthOrder(painted);
+          for (let k = 0; k < order.length; k++) rank[order[k] as number] = k;
+        }
+        // The piece painted last covers the other where the other is in front.
+        const wrong = (rank[i] as number) > (rank[j] as number) ? front.b : front.a;
         const key = `${keys[i]}|${keys[j]}`;
         const sum = areas.get(key);
         if (sum) sum.area += wrong;
