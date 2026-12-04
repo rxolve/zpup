@@ -10,4 +10,11 @@ export {
 export { compareFrames, type FrameDifference } from './compare.ts';
 export type { InspectOptions } from './paint.ts';
 export { inspectFrame, type NodeReport } from './report.ts';
+export {
+  type BrokenRule,
+  type ColorsApartRule,
+  checkFrame,
+  type Rule,
+  type ShowsRule,
+} from './rules.ts';
 export type { Box, Point } from './shape.ts';

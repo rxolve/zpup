@@ -50,6 +50,25 @@ export function shownColors(frame: Frame, options: InspectOptions = {}): Map<str
   return shown;
 }
 
+/**
+ * For each id that something is drawn for, the ids of the nodes it is
+ * inside. An id that draws nothing is not in the map.
+ */
+export function outerIds(frame: Frame): Map<string, Set<string>> {
+  const around = new Map<string, Set<string>>();
+  for (const item of frame.items) {
+    item.nodePath.forEach((id, depth) => {
+      let outer = around.get(id);
+      if (!outer) {
+        outer = new Set();
+        around.set(id, outer);
+      }
+      for (const other of item.nodePath.slice(0, depth)) outer.add(other);
+    });
+  }
+  return around;
+}
+
 /** Two nodes and how far apart their colors look, from {@link colorPairs}. */
 export interface ColorPair {
   /** The ids of the two nodes. */
@@ -84,18 +103,7 @@ export interface ColorPairsOptions extends InspectOptions {
  * @throws {RangeError} when `options.ids` names a node the frame has not got, or `options.cell` is not a number above 0.
  */
 export function colorPairs(frame: Frame, options: ColorPairsOptions = {}): ColorPair[] {
-  // For each id, the ids of the nodes it is inside.
-  const around = new Map<string, Set<string>>();
-  for (const item of frame.items) {
-    item.nodePath.forEach((id, depth) => {
-      let outer = around.get(id);
-      if (!outer) {
-        outer = new Set();
-        around.set(id, outer);
-      }
-      for (const other of item.nodePath.slice(0, depth)) outer.add(other);
-    });
-  }
+  const around = outerIds(frame);
   if (options.ids !== undefined) {
     if (!Array.isArray(options.ids)) {
       throw new RangeError('options.ids: expected a list of ids, such as ["ball", "box"].');

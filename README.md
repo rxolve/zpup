@@ -263,7 +263,7 @@ picture.addEventListener('click', (event) => {
 - An element whose nodes have no id gets no attribute. Without the option the output is the same as before.
 - The outline's copy of each shape carries the attribute too, so hiding a node hides its part of the line.
 - Write ids without spaces. A space separates two ids here, so `"left eye"` reads as `left` and `eye`.
-- Every item of the `Frame` from `compileScene` has the same list as `nodePath`. [`@zpup/inspect`](inspect/README.md) reads it to say how much of each node shows in the picture, where it is, what is at a point, where two pictures differ, and whether the colors of two nodes can be told apart, by color-blind eyes too.
+- Every item of the `Frame` from `compileScene` has the same list as `nodePath`. [`@zpup/inspect`](inspect/README.md) reads it to say how much of each node shows in the picture, where it is, what is at a point, where two pictures differ, whether the colors of two nodes can be told apart, by color-blind eyes too, and which rules of a list the picture does not keep.
 - `renderSpinSvg` does not take this option.
 
 ### Words in a picture
