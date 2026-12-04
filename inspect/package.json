@@ -1,6 +1,6 @@
 {
   "name": "@zpup/inspect",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Ask a Zpup picture what shows: how much of each node is visible, where it is, what is at a point, and where two pictures differ.",
   "license": "MIT",
   "author": "rxolve",

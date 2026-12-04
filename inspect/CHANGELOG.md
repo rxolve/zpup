@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - `checkFrame(frame, rules)`: what a picture has to keep, written as a list of rules, and which of them it does not keep. `{ rule: "shows", node, min, max }` asks how much of a node shows, and `{ rule: "colorsApart", nodes, min, visions }` asks how far apart the colors of nodes look. Each broken rule comes back with the number that was measured, the nodes it is about and a sentence. A rule about a node that is not in the picture is broken, and a rule that is not written as one throws.
 
