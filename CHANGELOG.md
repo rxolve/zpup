@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
 A new node, a way to find a node's shapes in the picture, and the scene format as a JSON Schema file. A scene that was valid draws exactly as before.
 
