@@ -1,6 +1,6 @@
 # @zpup/inspect
 
-Answers questions about a [Zpup](https://github.com/rxolve/zpup) picture without looking at it: how much of each node shows, where it is on the image, what is at a point, where two pictures differ, and whether the colors of two nodes can be told apart.
+Answers questions about a [Zpup](https://github.com/rxolve/zpup) picture without looking at it: how much of each node shows, where it is on the image, what is at a point, where two pictures differ, whether the colors of two nodes can be told apart, and which rules of a list the picture does not keep.
 
 A scene says where things are in 3D. Whether the hat can be seen from this side, or whether two scenes that differ in one detail look any different, depends on what ends up in front of what. This package works that out from the `Frame` that `compileScene` returns, which is the list of shapes already projected and in paint order. It paints them onto a grid in that order and counts cells. It needs no browser and no image.
 
@@ -174,6 +174,66 @@ A check that asks for a `least` of 15 between the things a question tells apart 
 - It compares two flat colors. How large the shapes are, how far apart they stand, the screen and the light in the room all change what a person sees.
 - The difference is the distance between the two colors in Oklab, times 100. Alpha is not looked at.
 - A color has to be hex, `rgb()`, `hsl()` or a CSS name. For any other, `colorDifference` and `seenAs` return `undefined`, and `colorPairs` leaves the node out.
+
+## Rules a picture has to keep
+
+A program that makes scenes, such as a game that half hides a key and asks for "the red one", needs every picture to keep what the question takes for granted. `checkFrame` takes that as a list of rules and returns the rules the picture does not keep, each with the number that was measured. An empty list is a pass, so a scene can be turned down before anyone sees it.
+
+```ts
+import { compileScene, dot, type Scene } from '@zpup/core';
+import { checkFrame, type Rule } from '@zpup/inspect';
+
+const table = (keyX: number, apple: string): Scene => ({
+  width: 240,
+  height: 100,
+  children: [
+    dot({ id: 'ball', stroke: 40, color: 'red', translate: { x: -70 } }),
+    dot({ id: 'apple', stroke: 40, color: apple }),
+    dot({ id: 'cup', stroke: 40, color: 'gold', translate: { x: 70 } }),
+    dot({ id: 'key', stroke: 14, color: '#333', translate: { x: keyX, z: -30 } }),
+  ],
+});
+
+const rules: Rule[] = [
+  { rule: 'shows', node: 'key', min: 0.3, max: 0.7 },
+  { rule: 'colorsApart', nodes: ['ball', 'apple', 'cup'], min: 15 },
+];
+
+checkFrame(compileScene(table(66, 'green')), rules);
+// [
+//   {
+//     index: 0,
+//     rule: rules[0],
+//     nodes: ['key'],
+//     value: 0,
+//     message: 'rules[0]: expected at least 0.3 of "key" to show, but 0 of it shows.',
+//   },
+//   {
+//     index: 1,
+//     rule: rules[1],
+//     nodes: ['ball', 'apple'],
+//     value: 6.97,
+//     message:
+//       'rules[1]: expected the colors of "ball" and "apple" to be at least 15 apart, but red and green are 6.97 apart to protan vision.',
+//   },
+// ]
+
+checkFrame(compileScene(table(90, 'blue')), rules); // []
+```
+
+In the first picture the key is wholly behind the cup, and to an eye without red cones the ball and the apple are only 6.97 apart (rounded here). In the second the key looks out from behind the cup with 0.54 of itself, and the three colors are far apart for every kind of vision.
+
+| Rule                                           | Asks                                                                                                                             |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `{ rule: 'shows', node, min, max }`            | That at least `min` and at most `max` of the node shows, each a part from 0 to 1. Give one or both.                              |
+| `{ rule: 'colorsApart', nodes, min, visions }` | That the colors of every two of the nodes are at least `min` apart, for every kind of vision in `visions` (all four by default). |
+
+- What shows of a node is `fraction` of `inspectFrame`, so other nodes and the edge of the image hide it. A node's color is the one it shows the most of, as in `colorPairs`.
+- A broken rule has `value`, the number that was measured, and `nodes`, the ids it is about. For `colorsApart` those are the two nodes nearest in color, and the message says for which kind of vision and how many pairs are too near in all.
+- A rule about a node that is not in the picture is broken, whatever it asks, and its `value` is `undefined`. So is a `colorsApart` rule with a node that does not show, a node whose color cannot be read, or two nodes of which one is inside the other.
+- A rule that is not written as one (an unknown name, a `min` of 60 where 0.6 is meant, a rule with no limit) throws a `RangeError` that says what to write. A mistake in the rules is then not taken for a pass.
+- No limit is built in. For `min` of `colorsApart`, see [What number is enough](#what-number-is-enough).
+- `{ cell: 0.5 }` as the third argument samples more finely, as below.
 
 ## How exact it is
 
