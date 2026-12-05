@@ -135,7 +135,7 @@ Zpup paints whole shapes back to front, so a shape that crosses into another cha
 
 ## Turning animation
 
-`renderSpinSvg(scene, options)` returns one SVG document that turns the view a full circle, forever, with SMIL animation and no JavaScript. It plays inside `<img>` and GitHub READMEs. Without SMIL support the first frame shows, identical to `renderSvg(scene)`.
+`renderSpinSvg(scene, options)` returns one SVG document that turns the view a full circle, forever, with SMIL animation and no JavaScript. It plays inside `<img>` and GitHub READMEs. Without SMIL support the first frame shows, which is the picture `renderSvg(scene)` draws. The picture is the same and the text is not: a turning picture keeps one decimal by default (`precision: 1`), where `renderSvg` keeps two.
 
 ```ts
 {

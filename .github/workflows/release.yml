@@ -6,7 +6,7 @@
 #
 # Each step first checks whether its version is already out, so the workflow
 # can be run again after a failure and a tag for one package does not
-# republish the other.
+# republish the others.
 #
 # There are no tokens. npm accepts the publish because every package names this
 # file as a trusted publisher (package settings on npmjs.com, "Trusted
@@ -47,7 +47,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
-      # Builds @zpup/motion, then the library and @zpup/kit, then the server.
+      # Builds the library, @zpup/motion, @zpup/kit and @zpup/inspect, then the server.
       - run: pnpm --dir mcp run build
       - run: pnpm --dir inspect run build
       - run: pnpm --dir text run build
