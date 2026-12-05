@@ -9,10 +9,10 @@
  * Ends with 0 when the work was done, 1 when the scene is not valid (or has
  * warnings, with --strict), and 2 when the command or its input is wrong.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, extname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const INSTALL = 'npm install @zpup/core @zpup/inspect @zpup/kit';
 
@@ -35,21 +35,32 @@ class Stop extends Error {}
 
 const here = createRequire(join(process.cwd(), 'package.json'));
 
-/** Where a module of a package installed in the working folder is, or nothing. */
-function find(name) {
-  try {
-    return here.resolve(name);
-  } catch {
-    return undefined;
-  }
+/**
+ * The packages installed in the working folder. Every command takes them as
+ * `packages`, so that a test can give the source of the packages in their place.
+ */
+const installed = {
+  /** Where a module of a package is, or nothing. */
+  find(name) {
+    try {
+      return here.resolve(name);
+    } catch {
+      return undefined;
+    }
+  },
+  /** The package, loaded. */
+  load(name) {
+    return import(pathToFileURL(this.find(name)).href);
+  },
+};
+
+function missing(name) {
+  return new Stop(`${name} is not installed in ${process.cwd()}. Run: ${INSTALL}`);
 }
 
-async function load(name) {
-  const file = find(name);
-  if (!file) {
-    throw new Stop(`${name} is not installed in ${process.cwd()}. Run: ${INSTALL}`);
-  }
-  return import(pathToFileURL(file).href);
+async function load(packages, name) {
+  if (!packages.find(name)) throw missing(name);
+  return packages.load(name);
 }
 
 /** Splits the arguments into the words and the options that follow them. */
@@ -266,10 +277,9 @@ function outFile(sceneFile, options, suffix = '') {
 }
 
 /** Writes a PNG next to an SVG when the package that draws one is installed. */
-async function writePng(svg, svgFile, size) {
-  const file = find('@resvg/resvg-js');
-  if (!file) return undefined;
-  const { Resvg } = await import(pathToFileURL(file).href);
+async function writePng(packages, svg, svgFile, size) {
+  if (!packages.find('@resvg/resvg-js')) return undefined;
+  const { Resvg } = await packages.load('@resvg/resvg-js');
   const font = { loadSystemFonts: false };
   const probe = new Resvg(svg, { font });
   const fitTo =
@@ -281,15 +291,15 @@ async function writePng(svg, svgFile, size) {
   return pngFile;
 }
 
-async function reference() {
-  const manifest = find('@zpup/core/package.json');
-  if (!manifest) throw new Stop(`@zpup/core is not installed in ${process.cwd()}. Run: ${INSTALL}`);
+async function reference(packages) {
+  const manifest = packages.find('@zpup/core/package.json');
+  if (!manifest) throw missing('@zpup/core');
   process.stdout.write(readFileSync(join(dirname(manifest), 'llms.txt'), 'utf8'));
   return 0;
 }
 
-async function check(sceneFile, options) {
-  const core = await load('@zpup/core');
+async function check(packages, sceneFile, options) {
+  const core = await load(packages, '@zpup/core');
   const scene = readScene(sceneFile);
   if (!reportErrors(core, scene, false)) return 1;
   console.log('The scene is valid.');
@@ -297,11 +307,11 @@ async function check(sceneFile, options) {
   return options.strict && warnings > 0 ? 1 : 0;
 }
 
-async function render(sceneFile, options) {
+async function render(packages, sceneFile, options) {
   const [core, inspect, kit] = await Promise.all([
-    load('@zpup/core'),
-    load('@zpup/inspect'),
-    load('@zpup/kit'),
+    load(packages, '@zpup/core'),
+    load(packages, '@zpup/inspect'),
+    load(packages, '@zpup/kit'),
   ]);
   const views = options.view.map(parseView);
   if (options.png !== undefined && (options.png < 64 || options.png > 1024)) {
@@ -319,7 +329,7 @@ async function render(sceneFile, options) {
     writeFileSync(svgFile, svg);
     const wrote = [`${svgFile} (${s.width} by ${s.height}, ${kb(svg.length)})`];
     if (options.png !== undefined) {
-      const pngFile = await writePng(svg, svgFile, options.png);
+      const pngFile = await writePng(packages, svg, svgFile, options.png);
       if (pngFile) wrote.push(pngFile);
       else pngMissing = true;
     }
@@ -337,8 +347,8 @@ async function render(sceneFile, options) {
   return options.strict && warnings > 0 ? 1 : 0;
 }
 
-async function spin(sceneFile, options) {
-  const core = await load('@zpup/core');
+async function spin(packages, sceneFile, options) {
+  const core = await load(packages, '@zpup/core');
   const spinOptions = {};
   if (options.duration !== undefined) {
     const seconds = Number(options.duration);
@@ -365,21 +375,41 @@ async function spin(sceneFile, options) {
   return 0;
 }
 
-async function main() {
-  const { words, options } = parse(process.argv.slice(2));
+async function main(args, packages) {
+  const { words, options } = parse(args);
   const [command, sceneFile, ...rest] = words;
-  if (command === 'reference' && sceneFile === undefined) return reference();
+  if (command === 'reference' && sceneFile === undefined) return reference(packages);
   const commands = { check, render, spin };
   if (!(command in commands) || sceneFile === undefined || rest.length > 0) {
     throw new Stop(USAGE);
   }
-  return commands[command](sceneFile, options);
+  return commands[command](packages, sceneFile, options);
 }
 
-try {
-  process.exitCode = await main();
-} catch (error) {
-  if (!(error instanceof Stop)) throw error;
-  console.error(error.message);
-  process.exitCode = 2;
+/**
+ * Does what the arguments of a command line ask and returns the number to end
+ * with. A mistake in the command, its input or the set-up is printed, and is 2.
+ */
+export async function run(args, packages = installed) {
+  try {
+    return await main(args, packages);
+  } catch (error) {
+    if (!(error instanceof Stop)) throw error;
+    console.error(error.message);
+    return 2;
+  }
 }
+
+/** Whether this file was started as a command, and not imported by a test. */
+function startedAsCommand() {
+  if (typeof import.meta.main === 'boolean') return import.meta.main;
+  // Node before 22.18 does not say. There, the path Node was started with is
+  // this file once links are followed, as they are for the address of a module.
+  try {
+    return realpathSync(process.argv[1]) === fileURLToPath(import.meta.url);
+  } catch {
+    return false;
+  }
+}
+
+if (startedAsCommand()) process.exitCode = await run(process.argv.slice(2));

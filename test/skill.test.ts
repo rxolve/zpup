@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 // The agent skill in skills/zpup is installed by copying its folder, so nothing
 // compiles it. These tests keep it to the rules of the Agent Skills format
 // (https://agentskills.io/specification) and keep its words and its script in step.
+// What the script does when it runs is tested in skill-script.test.ts.
 const skillFile = fileURLToPath(new URL('../skills/zpup/SKILL.md', import.meta.url));
 const scriptFile = fileURLToPath(new URL('../skills/zpup/scripts/zpup.mjs', import.meta.url));
 const skill = readFileSync(skillFile, 'utf8');
