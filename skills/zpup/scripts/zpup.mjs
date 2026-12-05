@@ -143,7 +143,10 @@ function reportWarnings(core, scenes) {
   for (const scene of scenes) {
     for (const warning of core.checkSceneWarnings(scene)) seen.set(warning.message, warning);
   }
-  if (seen.size === 0) return 0;
+  if (seen.size === 0) {
+    console.log('\nNo warnings.');
+    return 0;
+  }
   console.log(
     `\n${count(seen.size, 'warning')} (the scene is valid, but these are probably not intended):\n${list([...seen.values()])}`,
   );
@@ -171,15 +174,69 @@ function framing(kit, scene) {
 
 const MOST_IDS = 40;
 
+/** Below this part of a node showing, the report names what is in front of it. */
+const PARTLY_HIDDEN = 0.9;
+
+/** Every id of a scene, in the order the nodes are written. */
+function idsOf(scene) {
+  const ids = [];
+  const walk = (node) => {
+    if (typeof node.id === 'string' && !ids.includes(node.id)) ids.push(node.id);
+    for (const child of node.children ?? []) walk(child);
+  };
+  for (const child of scene.children) walk(child);
+  return ids;
+}
+
+/**
+ * The parts in front of a node, the one that covers the most of it first.
+ * Points are sampled over the node's box. Where the node draws and another
+ * part shows, that part is counted, by the outermost of its ids that is not
+ * around the node too: a head is named for the skull in it.
+ */
+function inFront(inspect, frame, id, bounds) {
+  const items = frame.items.filter((item) => item.nodePath.includes(id));
+  const path = items[0]?.nodePath ?? [];
+  const around = path.slice(0, path.indexOf(id));
+  const own = { ...frame, items };
+  const counts = new Map();
+  const steps = 12;
+  for (let i = 0; i < steps; i++) {
+    for (let j = 0; j < steps; j++) {
+      const x = bounds.x + ((i + 0.5) / steps) * bounds.width;
+      const y = bounds.y + ((j + 0.5) / steps) * bounds.height;
+      if (!inspect.nodeAt(own, x, y)) continue;
+      const top = inspect.nodeAt(frame, x, y);
+      if (!top || top.includes(id)) continue;
+      const name =
+        top.find((part) => !around.includes(part)) ??
+        (around.length > 0 ? `another shape in ${around.at(-1)}` : 'a shape without an id');
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+    }
+  }
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 2)
+    .map(([name]) => name);
+}
+
 /** How much of each node with an id shows, as one line. */
 function showing(core, inspect, scene) {
-  const nodes = inspect.inspectFrame(core.compileScene(scene));
+  const frame = core.compileScene(scene);
+  const nodes = inspect.inspectFrame(frame);
   if (nodes.size === 0) {
     return 'No node that draws something has an id, so nothing is said about what shows. Give the parts that matter an "id".';
   }
-  const parts = [...nodes].slice(0, MOST_IDS).map(([id, report]) => {
+  // The frame is in paint order, which changes with the view. The scene's order does not.
+  const order = idsOf(scene);
+  const listed = [...nodes].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
+  const parts = listed.slice(0, MOST_IDS).map(([id, report]) => {
     const percent = Math.round(report.fraction * 100);
-    return report.visible === 0 ? `${id} 0% (hidden)` : `${id} ${percent}%`;
+    if (report.fraction >= PARTLY_HIDDEN) return `${id} ${percent}%`;
+    const front = inFront(inspect, frame, id, report.bounds);
+    const behind = front.length === 0 ? '' : `behind ${front.join(' and ')}`;
+    if (report.visible === 0) return `${id} 0% (hidden${behind && ` ${behind}`})`;
+    return behind ? `${id} ${percent}% (${behind})` : `${id} ${percent}%`;
   });
   const more = nodes.size > MOST_IDS ? `, and ${nodes.size - MOST_IDS} more` : '';
   return `How much of each node with an id shows: ${parts.join(', ')}${more}.`;
