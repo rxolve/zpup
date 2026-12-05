@@ -207,7 +207,7 @@ A flat shape takes `backface`, as in Zdog: `true` (the default) draws it from bo
 This is what keeps a turning character clean. Zpup paints whole shapes back to front, so an eye drawn as a dot on a head has to jump from in front of the head to behind it as the head turns, and it does so while it still covers part of the head: the eye flickers. Built this way instead, a model turns without popping:
 
 - Parts of different colors touch but do not cut into each other.
-- Parts that cut into each other have the same color.
+- Parts that cut into each other have the same color. A solid among them also has `shade: false`, since its faces are painted lighter and darker than its color.
 - Color on a surface (eyes, cheeks, a patch on the belly) is a flat, filled shape with no stroke and `backface: false`, on the plane that touches the surface, just outside it. It disappears at the moment it is seen edge-on, when it covers nothing.
 
 ```ts
