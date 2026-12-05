@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The warning about shapes that pass through each other says what a solid needs. Its hint ended with "Shapes of the same color can overlap freely" for every pair, which is not enough for a solid: its faces are painted lighter and darker than its color, so a pyramid in the color of the ball it is sunk into was reported again. A pair with a shaded solid in it is now told that the solid also needs `shade: false`, and a pair that already has one color is told only that, with the solid named. What is reported is as before.
+- `llms.txt` says how to stand a chimney on a roof, where the ground under things goes, that a solid reaches half its `stroke` past its sizes, and that shapes which only touch get no warning.
+
 ## 1.2.1
 
 One warning changed. The library draws as in 1.2.0.

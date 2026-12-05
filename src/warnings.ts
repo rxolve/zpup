@@ -10,7 +10,7 @@ import {
   piecesOverlap,
   visiblePieces,
 } from './pieces.ts';
-import { FACE_KEYS } from './solids.ts';
+import { FACE_KEYS, type NormalizedSolid } from './solids.ts';
 import { formatNumber } from './svg.ts';
 import {
   Checker,
@@ -193,14 +193,17 @@ function offScreen(c: Checker, s: NormalizedScene): void {
   });
 }
 
+/** A solid of flat faces that all have their own color has nothing left to shade. */
+function everyFaceColored(solid: NormalizedSolid): boolean {
+  const flat = solid.kind === 'box' || solid.kind === 'pyramid';
+  return flat && Object.keys(solid.faces).length === FACE_KEYS[solid.kind].length;
+}
+
 /** Solids whose color Zpup cannot lighten or darken, so every face would look the same. */
 function unshadedSolids(c: Checker, s: NormalizedScene): void {
   walk(s.children, (node) => {
     const solid = node.solid;
-    if (!solid?.shade || parseColor(solid.color)) return;
-    // A solid of flat faces that all have their own color has nothing left to shade.
-    const flat = solid.kind === 'box' || solid.kind === 'pyramid';
-    if (flat && Object.keys(solid.faces).length === FACE_KEYS[solid.kind].length) return;
+    if (!solid?.shade || parseColor(solid.color) || everyFaceColored(solid)) return;
     c.note(
       [...node.location, 'color'],
       node.id,
@@ -288,11 +291,49 @@ const MAX_CROSSINGS = 3;
 /** A wrong area below this share of the image is too small to mention. */
 const CROSSING_SHARE = 0.001;
 
+/** A node as a message names it: its id, or where it is in the scene. */
+function nameOf(node: { readonly location: Path; readonly id: string | undefined }): string {
+  return node.id === undefined ? formatPath(node.location) : `"${node.id}"`;
+}
+
+/** Whether a node is a solid whose faces are painted in other colors than its own. */
+function isShaded(node: NormalizedNode): boolean {
+  const solid = node.solid;
+  return !!solid?.shade && !!parseColor(solid.color) && !everyFaceColored(solid);
+}
+
+/**
+ * What to say about colors to end a crossing. One color is enough for balls,
+ * tubes and flat shapes. A solid in that color is still painted in others,
+ * face by face, and the pair goes on being reported until its shading is off.
+ */
+function sameColorAdvice(a: NormalizedNode | undefined, b: NormalizedNode | undefined): string {
+  const free = 'Shapes of the same color can overlap freely.';
+  if (!a || !b) return free;
+  const shaded = [a, b].filter(isShaded);
+  const [first] = shaded;
+  if (!first) return free;
+  const why = 'the faces of a solid are painted lighter and darker than its color';
+  const colorOf = (node: NormalizedNode) => (node.solid ?? node.shape)?.color.toLowerCase();
+  if (colorOf(a) !== colorOf(b)) {
+    return `${free} A solid among them also needs "shade": false, because ${why}.`;
+  }
+  const on = shaded.length === 2 ? 'both' : nameOf(first);
+  return `These two have the same color, but ${why}. With "shade": false on ${on} they can overlap freely.`;
+}
+
 /** Shapes of different colors that pass through each other, so that no paint order is right. */
 function passingThrough(c: Checker, s: NormalizedScene): void {
   const crossings = findCrossings(s).filter((x) => x.area >= CROSSING_SHARE * s.width * s.height);
+  if (crossings.length === 0) return;
+  const nodes = new Map<string, NormalizedNode>();
+  walk(s.children, (node) => nodes.set(formatPath(node.location), node));
   crossings.slice(0, MAX_CROSSINGS).forEach((x, i) => {
-    const other = x.b.nodeId === undefined ? formatPath(x.b.location) : `"${x.b.nodeId}"`;
+    const other = nameOf({ location: x.b.location, id: x.b.nodeId });
+    const colors = sameColorAdvice(
+      nodes.get(formatPath(x.a.location)),
+      nodes.get(formatPath(x.b.location)),
+    );
     const turned = x.turnDeg === 0 ? '' : ` with the view turned by ${x.turnDeg} degrees`;
     const rest =
       i === MAX_CROSSINGS - 1 && crossings.length > MAX_CROSSINGS
@@ -303,7 +344,7 @@ function passingThrough(c: Checker, s: NormalizedScene): void {
       x.a.nodeId,
       'shapes that do not pass through each other',
       `a shape that passes through ${other}`,
-      `Each is partly in front of the other, so neither can be painted on top: about ${formatNumber(x.area, 0)} square pixels show the wrong one${turned}, and the picture flickers there as it turns. Move one clear of the other, or let a detail rest on a surface instead of sitting half inside it. Shapes of the same color can overlap freely.${rest}`,
+      `Each is partly in front of the other, so neither can be painted on top: about ${formatNumber(x.area, 0)} square pixels show the wrong one${turned}, and the picture flickers there as it turns. Move one clear of the other, or let a detail rest on a surface instead of sitting half inside it. ${colors}${rest}`,
     );
   });
 }

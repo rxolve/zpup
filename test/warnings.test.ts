@@ -148,8 +148,70 @@ describe('checkSceneWarnings', () => {
     expect(area).toBeGreaterThan(4900);
     expect(area).toBeLessThan(5800);
     expect(warning?.hint).not.toContain('turned');
+    // Two balls need nothing but one color, so shading is not brought up.
+    expect(warning?.hint).toMatch(/Shapes of the same color can overlap freely\.$/);
+    expect(warning?.hint).not.toContain('shade');
     // In one color the wrong order cannot be seen.
     expect(messages(balls('#E62'))).toEqual([]);
+  });
+
+  it('says that a solid in the color of what it is sunk into is still painted in others', () => {
+    // An ear on a head: a pyramid with its base inside a ball, half of it out at the side.
+    const head = (color: string, shade?: boolean) =>
+      scene({
+        rotate: { x: -15, y: 30 },
+        children: [
+          { type: 'dot', id: 'head', stroke: 128, color: '#e8a13a' },
+          {
+            type: 'pyramid',
+            id: 'ear',
+            width: 40,
+            depth: 28,
+            height: 52,
+            translate: { x: 36, y: -28 },
+            color,
+            ...(shade === undefined ? {} : { shade }),
+          },
+        ],
+      });
+    // In the ball's color the pyramid's faces are still lighter and darker than the ball.
+    const [warning, ...more] = checkSceneWarnings(head('#E8A13A'));
+    expect(more).toEqual([]);
+    expect(warning?.nodeId).toBe('head');
+    expect(warning?.received).toBe('a shape that passes through "ear"');
+    expect(warning?.hint).toContain(
+      'These two have the same color, but the faces of a solid are painted lighter and darker than its color. With "shade": false on "ear" they can overlap freely.',
+    );
+    expect(warning?.hint).not.toContain('Shapes of the same color can overlap freely');
+    // With its shading off it is painted in the ball's color, and nothing is left to see.
+    expect(messages(head('#E8A13A', false))).toEqual([]);
+    // In another color it takes both: the color and the shading.
+    expect(checkSceneWarnings(head('#444'))[0]?.hint).toContain(
+      'Shapes of the same color can overlap freely. A solid among them also needs "shade": false, because the faces of a solid are painted lighter and darker than its color.',
+    );
+    // A solid whose shading is off is like any other shape.
+    const flat = checkSceneWarnings(head('#444', false))[0]?.hint;
+    expect(flat).toMatch(/Shapes of the same color can overlap freely\.$/);
+    expect(flat).not.toContain('shade');
+  });
+
+  it('asks for the shading of both to be off when two solids of one color cross', () => {
+    const cross = (post: object, beam: object) =>
+      scene({
+        rotate: { x: -20, y: 30 },
+        children: [
+          { type: 'box', id: 'post', width: 40, height: 160, depth: 40, color: '#e62', ...post },
+          { type: 'box', id: 'beam', width: 160, height: 40, depth: 60, color: '#e62', ...beam },
+        ],
+      });
+    expect(checkSceneWarnings(cross({}, {}))[0]?.hint).toContain(
+      'With "shade": false on both they can overlap freely.',
+    );
+    // One of them flat leaves the other to name.
+    expect(checkSceneWarnings(cross({ shade: false }, {}))[0]?.hint).toContain(
+      'With "shade": false on "beam" they can overlap freely.',
+    );
+    expect(messages(cross({ shade: false }, { shade: false }))).toEqual([]);
   });
 
   it('counts the area that is painted wrong, which can be the larger of the two', () => {
