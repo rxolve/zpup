@@ -33,13 +33,13 @@ Below, `zpup.mjs` stands for the full path of `scripts/zpup.mjs` in this skill's
 
 2. Write the scene to a `.json` file. Give an `id` to every part the picture is about (`"head"`, `"left-eye"`, `"roof"`). Errors name a part by its id, and the report says how much of each one shows.
 
-3. Draw it from the side it is meant to be seen from and from at least one other side:
+3. Draw it from the side it is meant to be seen from and from at least one other side. The other side is there to find what the first hides: a part painted wrong, or one that sits inside another.
 
    ```bash
    node zpup.mjs render cat.json --view -15,30 --view -15,150
    ```
 
-   A view is `x,y` or `x,y,z` in degrees and is used in place of the scene's own `rotate`. Without `--view` the scene's own angle is drawn. The picture goes to `cat.svg`, or `cat-1.svg`, `cat-2.svg` with several views. `--out` names another file.
+   A view is `x,y` or `x,y,z` in degrees and is used in place of the scene's own `rotate`. Without `--view` the scene's own angle is drawn. The picture goes to `cat.svg`, or `cat-1.svg`, `cat-2.svg` with several views. `--out` names another file, and gets the same `-1`, `-2` with several views.
 
 4. Read what it prints and change the scene until nothing is left to fix. Then give the user the SVG file.
 
@@ -59,15 +59,24 @@ A valid scene gets three lines for each view, and then the warnings:
 ```
 Wrote /work/cat-2.svg (160 by 160, 1.4 KB). View: x 0, y -110, z 0.
 Space around the drawing, in pixels: left 32, right 35, top -20, bottom 35. It is cut off at the top by 20.
-How much of each node with an id shows: head 100%, left-eye 0% (hidden), hat 68%, right-eye 34%.
+How much of each node with an id shows: head 100%, skull 96%, left-eye 0% (hidden behind skull), right-eye 34% (behind skull), hat 68% (behind skull).
 
 1 warning (the scene is valid, but these are probably not intended):
 - scene.children[0].children[0]: expected shapes that do not pass through each other, received a shape that passes through "hat". ...
 ```
 
-- **Space around the drawing.** A negative number is how far the drawing runs past that edge. Move the parts, make the image larger or lower `zoom`. Very uneven numbers mean the drawing is off center.
-- **How much shows.** 100% is a part with nothing in front of it. A part counts everything inside it, and only other parts and the edge of the image hide it. A part that should be seen from this side and shows 0% is behind something or inside it: move it out in front. An eye on the far side of a head is rightly at 0%.
-- **Warnings.** Angles that look like radians, shapes outside the image, a scene that draws nothing, and shapes of different colors that pass through each other. The last one means the picture is painted wrong where they cross. Move one clear of the other, rest it on the surface, or give both one color.
+With nothing to warn about, the last line is `No warnings.`
+
+- **Space around the drawing.** A negative number is how far the drawing runs past that edge. Move the parts, make the image larger or lower `zoom`. When left and right differ, or top and bottom, the drawing is off center by half the difference. The scene takes no `translate`, so put everything in one `group` and move that. A difference under a tenth of the image is not worth a round.
+- **How much shows.** 100% is a part with nothing in front of it. A part counts everything inside it, so a group is the sum of its parts, and only other parts and the edge of the image hide it. The ids come in the order the scene has them. Under 90% the line names what is in front, the part that covers the most first. No number is right for every part: a leg behind the body, the far fin of a rocket and an eye on the far side of a head are rightly low. Look at the view the picture is for, and at the parts it is about. One of those well under 100% there is behind something or inside it: move it out in front, or move what is named.
+- **Warnings.** Angles that look like radians, shapes outside the image, a scene that draws nothing, and shapes of different colors that pass through each other. The last one means the picture is painted wrong where they cross. Move one clear of the other, or rest it on the surface. Giving both one `color` ends it for balls, tubes and flat shapes. A solid still counts as another color, because its faces are shaded lighter and darker: add `"shade": false` to it, or rest it on the surface. Do not lift a part off the surface to end a warning. It then floats.
+
+## What the script cannot tell
+
+It measures where things are, not whether the picture reads as the thing. Two habits help:
+
+- Parts of one color that overlap run into one flat patch: a head on a body, legs in front of it. `"shading": "soft"` on the scene gives every ball, tube and round solid its own light and dark side, so they come apart. So do slightly different tones.
+- Parts that should touch do so only if the numbers say so. Work out where a surface is (the top of a ball of `stroke` 60 at `y: -40` is at `y: -70`) and put the next part there. A gap or a part sunk too deep is not reported.
 
 The script ends with 0 when it did the work, 1 when the scene is not valid, and 2 when the command, the file or the set-up is wrong. `--strict` also ends with 1 when there are warnings. `check` does the same without drawing:
 
