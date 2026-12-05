@@ -331,6 +331,14 @@ claude mcp add zpup -- npx -y @zpup/mcp
 
 A model that can run code needs only the library and [llms.txt](llms.txt).
 
+For an agent that can run commands and has no MCP server, the repository has an [agent skill](skills/zpup/SKILL.md) in the [Agent Skills](https://agentskills.io) format. It says how to write a scene, and its script checks a scene file, draws it from several sides and says in words what each picture shows: how far the drawing runs past an edge, how much of each part with an `id` is seen, and the warnings. It reads the packages from the project it is run in.
+
+```bash
+npx skills add rxolve/zpup
+```
+
+Or copy the folder `skills/zpup` to where the agent keeps its skills, such as `~/.claude/skills/zpup` for Claude Code.
+
 The scene format is also a JSON Schema, [`schema.json`](schema.json), for a model that writes to a schema, for an editor and for programs in other languages. It is in the package as `@zpup/core/schema.json`:
 
 ```ts
