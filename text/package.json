@@ -1,6 +1,6 @@
 {
   "name": "@zpup/text",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Text for Zpup scenes: letters drawn with one width of line as path nodes, with line breaking and alignment, for a speech bubble, a number or a sign.",
   "license": "MIT",
   "author": "rxolve",
