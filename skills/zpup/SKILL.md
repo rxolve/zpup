@@ -75,7 +75,7 @@ With nothing to warn about, the last line is `No warnings.`
 
 It measures where things are, not whether the picture reads as the thing. Two habits help:
 
-- Parts of one color that overlap run into one flat patch: a head on a body, legs in front of it. `"shading": "soft"` on the scene gives every ball, tube and round solid its own light and dark side, so they come apart. So do slightly different tones.
+- Parts of one color that overlap run into one flat patch: a head on a body, legs in front of it. `"shading": "soft"` on the scene gives every ball, tube and round solid its own light and dark side, so they come apart. So do slightly different tones. With that shading a thin line is a tube as well, the line stroked seven times, which does not show at a width of 1 or 2 and makes the file larger. Give such lines `"shade": false`: the bars of a window, whiskers, a mouth. Leave it off limbs and tails, which are meant to be round. The option came with `@zpup/core` 1.3.0. If the check calls it an unknown option, the installed version is older, and the line stays as it was without it.
 - Parts that should touch do so only if the numbers say so. Work out where a surface is (the top of a ball of `stroke` 60 at `y: -40` is at `y: -70`) and put the next part there. A gap or a part sunk too deep is not reported.
 
 The script ends with 0 when it did the work, 1 when the scene is not valid, and 2 when the command, the file or the set-up is wrong. `--strict` also ends with 1 when there are warnings. `check` does the same without drawing:
@@ -93,7 +93,7 @@ The reference has all of it. These are the ones to keep in mind while writing:
 - A ball is `{ "type": "dot", "stroke": 40 }`, where `stroke` is its diameter. A limb is a `path` of two points with a thick `stroke`.
 - `fill` is `true` or `false`. The color always goes in `color`. `stroke` is a width, never a color.
 - `cylinder`, `cone` and `hemisphere` lie along z. `"rotate": { "x": 90 }` stands them up.
-- Shapes of different colors should touch, not cut into each other. Put a detail a little in front of the surface it sits on: an eye on a ball of `stroke` 40 goes at `z` 18 to 20.
+- Shapes of different colors should touch, not cut into each other. Put a detail a little in front of the surface it sits on: an eye on a ball of `stroke` 40 goes at `z` 18 to 20. An eye that is a `dot` goes with its middle on the surface, so half of it is inside the head. That is what the reference asks for, and it gets no warning. Wholly in front of the surface, it sticks out.
 - There is no perspective, no text node and no light to move. For words use `@zpup/text`.
 
 ## To look at the picture
