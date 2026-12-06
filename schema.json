@@ -155,6 +155,11 @@
       "$ref": "#/$defs/color",
       "description": "The color of the inside of a solid that a face option set to false has opened. Default: a darker \"color\"."
     },
+    "softShade": {
+      "type": "boolean",
+      "description": "false keeps a dot or a line in its one color under \"soft\" and \"cel\" shading, which otherwise paint a dot as a ball and every line that is not filled as a tube.",
+      "default": true
+    },
     "node": {
       "description": "A node of the scene tree. Its \"type\" says which options it takes.",
       "anyOf": [
@@ -199,6 +204,7 @@
           "description": "The dot's diameter in scene units.",
           "default": 1
         },
+        "shade": { "$ref": "#/$defs/softShade" },
         "id": { "$ref": "#/$defs/id" },
         "translate": { "$ref": "#/$defs/translate" },
         "rotate": { "$ref": "#/$defs/rotate" },
@@ -237,6 +243,7 @@
         "stroke": { "$ref": "#/$defs/stroke" },
         "fill": { "$ref": "#/$defs/fill" },
         "backface": { "$ref": "#/$defs/backface" },
+        "shade": { "$ref": "#/$defs/softShade" },
         "id": { "$ref": "#/$defs/id" },
         "translate": { "$ref": "#/$defs/translate" },
         "rotate": { "$ref": "#/$defs/rotate" },
@@ -260,6 +267,7 @@
             "stroke": { "$ref": "#/$defs/stroke" },
             "fill": { "$ref": "#/$defs/fill" },
             "backface": { "$ref": "#/$defs/backface" },
+            "shade": { "$ref": "#/$defs/softShade" },
             "id": { "$ref": "#/$defs/id" },
             "translate": { "$ref": "#/$defs/translate" },
             "rotate": { "$ref": "#/$defs/rotate" },
@@ -281,6 +289,7 @@
             "stroke": { "$ref": "#/$defs/stroke" },
             "fill": { "$ref": "#/$defs/fill" },
             "backface": { "$ref": "#/$defs/backface" },
+            "shade": { "$ref": "#/$defs/softShade" },
             "id": { "$ref": "#/$defs/id" },
             "translate": { "$ref": "#/$defs/translate" },
             "rotate": { "$ref": "#/$defs/rotate" },
@@ -304,6 +313,7 @@
         "stroke": { "$ref": "#/$defs/stroke" },
         "fill": { "$ref": "#/$defs/fill" },
         "backface": { "$ref": "#/$defs/backface" },
+        "shade": { "$ref": "#/$defs/softShade" },
         "id": { "$ref": "#/$defs/id" },
         "translate": { "$ref": "#/$defs/translate" },
         "rotate": { "$ref": "#/$defs/rotate" },
@@ -329,6 +339,7 @@
         "stroke": { "$ref": "#/$defs/stroke" },
         "fill": { "$ref": "#/$defs/fill" },
         "backface": { "$ref": "#/$defs/backface" },
+        "shade": { "$ref": "#/$defs/softShade" },
         "id": { "$ref": "#/$defs/id" },
         "translate": { "$ref": "#/$defs/translate" },
         "rotate": { "$ref": "#/$defs/rotate" },

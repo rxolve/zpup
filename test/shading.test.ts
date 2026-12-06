@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   checkScene,
+  compileScene,
   cylinder,
   dot,
   ellipse,
   hemisphere,
   path,
+  rect,
   renderSpinSvg,
   renderSvg,
   type Scene,
@@ -173,6 +175,84 @@ describe('soft shading', () => {
     );
     // Not shared through a second level of <use>: WebKit would not redraw it.
     expect(soft.match(/<use /g)).toHaveLength(1);
+  });
+});
+
+describe('shade: false on a dot or a line', () => {
+  const line = { path: [{ x: -30 }, { x: 30 }], stroke: 1, color: '#ffffff' };
+  const ball = { stroke: 20, color: '#e8a865', translate: { y: 40 } };
+  const strokes = (svg: string) => svg.match(/<path /g)?.length;
+
+  it('is needed for one stroke: a line is a tube however thin it is', () => {
+    expect(strokes(renderSvg(scene([path(line)], { shading: 'soft' })))).toBe(7);
+    expect(strokes(renderSvg(scene([path(line)], { shading: 'cel' })))).toBe(2);
+    expect(strokes(renderSvg(scene([path({ ...line, shade: false })], { shading: 'soft' })))).toBe(
+      1,
+    );
+    expect(strokes(renderSvg(scene([path({ ...line, shade: false })], { shading: 'cel' })))).toBe(
+      1,
+    );
+  });
+
+  it('draws what a scene with flat shading draws, to the byte', () => {
+    const flat = renderSvg(scene([path(line), dot(ball)]));
+    const plain = [path({ ...line, shade: false }), dot({ ...ball, shade: false })];
+    expect(renderSvg(scene(plain, { shading: 'soft' }))).toBe(flat);
+    expect(renderSvg(scene(plain, { shading: 'cel' }))).toBe(flat);
+    // With flat shading there is nothing to leave out.
+    expect(renderSvg(scene(plain))).toBe(flat);
+  });
+
+  it('leaves the others shaded, and true is the same as leaving it out', () => {
+    const svg = renderSvg(scene([path({ ...line, shade: false }), dot(ball)], { shading: 'soft' }));
+    expect(svg).toContain('fill="url(#zs-b-e8a865)"');
+    expect(strokes(svg)).toBe(1);
+    expect(
+      renderSvg(
+        scene([path({ ...line, shade: true }), dot({ ...ball, shade: true })], { shading: 'soft' }),
+      ),
+    ).toBe(renderSvg(scene([path(line), dot(ball)], { shading: 'soft' })));
+  });
+
+  it('works on the outline of a flat shape, and a filled one has nothing to leave out', () => {
+    const frame = { width: 40, height: 30, stroke: 2, color: '#ffffff' };
+    // The outline is drawn in as many pieces as depth sorting left it in.
+    const pieces = strokes(renderSvg(scene([rect(frame)]))) ?? 0;
+    expect(strokes(renderSvg(scene([rect(frame)], { shading: 'soft' })))).toBe(7 * pieces);
+    expect(renderSvg(scene([rect({ ...frame, shade: false })], { shading: 'soft' }))).toBe(
+      renderSvg(scene([rect(frame)])),
+    );
+    const filled = { ...frame, fill: true };
+    expect(renderSvg(scene([rect({ ...filled, shade: false })], { shading: 'soft' }))).toBe(
+      renderSvg(scene([rect(filled)], { shading: 'soft' })),
+    );
+  });
+
+  it('keeps them plain in a turning picture', () => {
+    const plain = [path({ ...line, shade: false }), dot({ ...ball, shade: false })];
+    const flat = renderSpinSvg(scene([path(line), dot(ball)]));
+    expect(renderSpinSvg(scene(plain, { shading: 'soft' }))).toBe(flat);
+    expect(renderSpinSvg(scene(plain, { shading: 'cel' }))).toBe(flat);
+  });
+
+  it('says so on the items of a frame', () => {
+    const soft = (node: Scene['children'][number]) =>
+      compileScene(scene([node], { shading: 'soft' })).items.map((item) => item.soft);
+    expect(soft(path(line))).toEqual([undefined]);
+    expect(soft(path({ ...line, shade: false }))).toEqual(['none']);
+    expect(soft(dot(ball))).toEqual(['ball']);
+    expect(soft(dot({ ...ball, shade: false }))).toEqual(['none']);
+  });
+
+  it('is true or false, and no option of a group', () => {
+    const messages = (node: unknown) =>
+      checkScene(scene([node as Scene['children'][number]])).map((issue) => issue.message);
+    expect(messages({ type: 'dot', shade: 'no' })).toEqual([
+      'scene.children[0].shade: expected true or false, received "no".',
+    ]);
+    expect(messages({ type: 'group', shade: false })[0]).toContain(
+      '"shade" is an option of "dot", "path", "ellipse", "rect", "polygon", "box", "pyramid", "cylinder", "cone", "hemisphere" nodes.',
+    );
   });
 });
 

@@ -50,7 +50,7 @@ The scene format as a JSON Schema (draft 2020-12) is `schema.json` at the root o
   zoom?: number,          // default 1
   background?: string,    // CSS color; default transparent
   title?: string,         // accessible title
-  shading?: "flat" | "soft" | "cel", // default "flat"; "soft" shades dots, ellipsoids, thick lines and round solids, lit from the upper left; "cel" does it in two tones with a hard edge
+  shading?: "flat" | "soft" | "cel", // default "flat"; "soft" shades dots, ellipsoids, lines and round solids, lit from the upper left; "cel" does it in two tones with a hard edge
   outline?: number,       // default 0; width of a line around the silhouette of the whole picture, in scene units
   outlineColor?: string,  // CSS color; default "#333"
   rotate?: { x?, y?, z? },// view rotation in degrees
@@ -68,10 +68,12 @@ Every shape (all types except `group`): `color?` (hex, `rgb()`, or a CSS color n
 
 Flat shapes (`path`, `ellipse`, `rect`, `polygon`) also take `backface?`, as in Zdog: `true` (default) shows both sides; `false` hides the shape while its front (local +z) faces away, edge-on included; a color paints the back in that color. On `cylinder`, `cone` and `hemisphere`, `backface` is a face color instead.
 
+A `dot` and the flat shapes also take `shade?` (default true). It matters only with `shading: "soft"` or `"cel"` on the scene. Those paint a dot as a ball and every line that is not filled as a tube, however thin it is: the line stroked seven times with soft shading, twice with cel. `"shade": false` keeps the dot or the line in its one color, as one element. Use it on thin lines such as the bars of a window, whiskers and a mouth: at a width of 1 or 2 the tube does not show, and the file is larger for it. On a solid, `shade` is another switch (see below), and soft shading shades the round surfaces of a solid either way.
+
 | type | own options | notes |
 | --- | --- | --- |
 | `group` | none | Draws nothing; moves its children together. No `color`. |
-| `dot` | none (takes only `color` and `stroke`; no `fill` or `backface`) | A ball at the node's origin; `stroke` is its diameter. |
+| `dot` | none (takes only `color`, `stroke` and `shade`; no `fill` or `backface`) | A ball at the node's origin; `stroke` is its diameter. |
 | `ellipsoid` | `diameter`, or `width`, `height` and `depth` (takes only `color` besides; no `stroke`, `fill` or face options) | A ball with its own size along x, y and z, centered on the origin: an egg, a bean, a pebble. Exactly as large as its sizes. It follows `scale`, where a `dot` stays round. |
 | `path` | `path` (required, array of points), `closed?` (default false) | 2 points = line/tube, 3+ = polyline or polygon. 1 point is the same as a `dot`. |
 | `ellipse` | `diameter`, or `width` and `height` | Circle or ellipse in the local x/y plane. |

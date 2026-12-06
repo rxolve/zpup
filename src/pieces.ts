@@ -69,7 +69,10 @@ export interface Piece {
   readonly surface: Surface | undefined;
   /** Whether the outline depends on the view angle (round surfaces). */
   readonly viewDependent: boolean;
-  /** For a round surface of a solid: how soft shading paints it. Dots are recognized by their shape. */
+  /**
+   * For a round surface of a solid: how soft shading paints it. `none` for a
+   * dot or a line with `shade: false`. Other dots are recognized by their shape.
+   */
   readonly soft: SoftKind | undefined;
   /**
    * The `backface` option of a flat shape: true (drawn from both sides),
@@ -157,7 +160,7 @@ export function compilePieces(s: NormalizedScene, rotate: Vec3 = s.rotate): Piec
     const nodePath = node.id === undefined ? parentPath : [...parentPath, node.id];
     const base = { nodeId: node.id, nodePath, location: node.location };
     if (node.shape) {
-      const { color, fill, backface } = node.shape;
+      const { color, fill, backface, shade } = node.shape;
       const stroke = node.shape.stroke * strokeScale(world);
       const geometry = transformGeometry(world, node.shape.geometry);
       // The front is the side the local +z axis points to. As a normal, it
@@ -194,7 +197,7 @@ export function compilePieces(s: NormalizedScene, rotate: Vec3 = s.rotate): Piec
             backfacing: false,
             surface: undefined,
             viewDependent: false,
-            soft: undefined,
+            soft: shade ? undefined : 'none',
             backface,
             normal,
             front,

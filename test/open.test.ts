@@ -72,7 +72,7 @@ describe('open solids: validation', () => {
         "scene.children[0].topFace: expected a CSS color string such as "#e62", or false to leave the face out, received true. Leave the option out to shade this face from "color".",
         "scene.children[1].frontFace: expected no "frontFace" on a cone that ends in a point, received false. A cone has a far end only when "tipDiameter" cuts its tip off. Set "tipDiameter", or use "backface" for the base.",
         "scene.children[2].inside: expected a CSS color string such as "#e62", "rgb(230, 100, 30)" or "tomato", received 5.",
-        "scene.children[3].inside: unknown option "inside". "inside" is an option of "box", "pyramid", "cylinder", "cone", "hemisphere" nodes. Allowed: "type", "id", "translate", "rotate", "scale", "visible", "children", "color", "stroke", "fill", "backface", "width", "height" (options of a "rect" node).",
+        "scene.children[3].inside: unknown option "inside". "inside" is an option of "box", "pyramid", "cylinder", "cone", "hemisphere" nodes. Allowed: "type", "id", "translate", "rotate", "scale", "visible", "children", "color", "stroke", "fill", "backface", "shade", "width", "height" (options of a "rect" node).",
       ]
     `);
   });

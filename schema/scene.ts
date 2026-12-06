@@ -62,6 +62,7 @@ const FLAT: Schema = {
   stroke: ref('stroke'),
   fill: ref('fill'),
   backface: ref('backface'),
+  shade: ref('softShade'),
 };
 
 /** The options of the solids: box, pyramid, cylinder, cone and hemisphere. */
@@ -140,6 +141,12 @@ const OPTIONS: Schema = {
   inside: color(
     'The color of the inside of a solid that a face option set to false has opened. Default: a darker "color".',
   ),
+  softShade: {
+    type: 'boolean',
+    description:
+      'false keeps a dot or a line in its one color under "soft" and "cel" shading, which otherwise paint a dot as a ball and every line that is not filled as a tube.',
+    default: true,
+  },
 };
 
 function node(
@@ -244,6 +251,7 @@ const DEFS: Schema = {
         description: "The dot's diameter in scene units.",
         default: 1,
       },
+      shade: ref('softShade'),
     },
   ),
   path: node(

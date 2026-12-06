@@ -535,7 +535,7 @@ function spinToSvg(s: NormalizedScene, o: ResolvedSpinOptions, epochs: readonly 
         inked.add(i);
       }
       for (const side of sides) {
-        const color = paint(sideColor(piece, side), 'ball');
+        const color = paint(sideColor(piece, side), piece.soft === 'none' ? 'none' : 'ball');
         const circle = `<circle id="${ref(i, side)}" cx="${cx.start}" cy="${cy.start}" r="${n(piece.stroke / 2)}" fill="${color}"`;
         defs.push(animate === '' ? `${circle}/>` : `${circle}>${animate}</circle>`);
         drawn.add(ref(i, side));

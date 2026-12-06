@@ -16,8 +16,9 @@ import type { Vec3 } from './math.ts';
  * How a shape is shaded: `ball` for a sphere or a dome, or `side:<degrees>`
  * for the side of a cylinder or cone, where the angle is the direction on
  * screen from its lit edge to its dark edge (0 points right, 90 down).
+ * `none` is a dot or a line with `shade: false`: it keeps its one color.
  */
-export type SoftKind = 'ball' | `side:${number}`;
+export type SoftKind = 'ball' | `side:${number}` | 'none';
 
 /**
  * The shading of a round side whose axis points along `axis` on screen
@@ -88,11 +89,11 @@ export class Gradients {
 
   /**
    * The paint for a shape of the given kind and color. Returns the color
-   * itself when there is nothing to shade it with: no kind, or a color that
-   * cannot be read as numbers (such as `currentColor`).
+   * itself when there is nothing to shade it with: no kind, the kind `none`,
+   * or a color that cannot be read as numbers (such as `currentColor`).
    */
   paint(color: string, kind: SoftKind | undefined): string {
-    if (kind === undefined) return color;
+    if (kind === undefined || kind === 'none') return color;
     const c = parseColor(color);
     if (!c) return color;
     // The id says what the gradient is, so the same id always means the same

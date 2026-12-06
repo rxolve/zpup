@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+One new option. It is on by default as things were, and a scene without it draws exactly as before.
+
+- `shade: false` on a `dot`, a `path` and the other flat shapes (`ellipse`, `rect`, `polygon`) keeps the shape in its one color under `shading: "soft"` and `"cel"`. Those paint every line that is not filled as a tube, however thin it is, which is the line stroked seven times, or twice with cel. On the bars of a window at a width of 1 that shows as nothing but a larger file. A house that a model drew, with four such lines, goes from 7.8 KB to 5.1 KB as a still picture and from 218 KB to 192 KB as a turning one, and looks the same. The option changes nothing on a filled shape or in a scene with flat shading. On a solid, `shade` is what it was: the fixed tones of its faces.
+- The `soft` field of an item in a `Frame` can be `"none"`, for a dot or a line with `shade: false`, and the type `SoftKind` includes it.
+- `schema.json` has the option, and messages that list the options of a dot or a flat shape name it.
+- The README said that lines stay as they are under soft shading. Every line that is not filled is a tube there, and the README and `llms.txt` say so now.
+
 ## 1.2.2
 
 Only words changed: the hint of one warning, and `llms.txt`. The library draws as in 1.2.1 and reports what it reported.
