@@ -40,6 +40,13 @@ export interface TextOptions {
    * would read mirrored. Default true, as for any flat shape.
    */
   backface?: boolean;
+  /**
+   * `true` paints the letters as tubes under `shading: "soft"` and `"cel"`,
+   * as the library paints any line there. Default false: the letters keep
+   * their one color, and every stroke is one element of the picture where a
+   * tube is seven.
+   */
+  shade?: boolean;
   /** An id for the group the letters are in. */
   id?: string;
   /** Where the text is. */
@@ -209,9 +216,12 @@ export function text(value: string, options: TextOptions = {}): GroupNode {
   const align = choice(options, 'align', ['center', 'left', 'right'] as const);
   const vertical = choice(options, 'verticalAlign', ['middle', 'top', 'bottom'] as const);
   const top = vertical === 'top' ? 0 : vertical === 'middle' ? -height / 2 : -height;
-  const look: Pick<PathNode, 'stroke' | 'color' | 'backface'> = { stroke: tidy(stroke) };
+  const look: Pick<PathNode, 'stroke' | 'color' | 'backface' | 'shade'> = { stroke: tidy(stroke) };
   if (options.color !== undefined) look.color = options.color;
   if (options.backface !== undefined) look.backface = options.backface;
+  // Letters are thin lines, which soft shading would paint as tubes. Shaded is what a path is without the option.
+  const shade = options.shade ?? false;
+  if (shade !== true) look.shade = shade;
 
   const children: PathNode[] = [];
   lines.forEach((line, row) => {

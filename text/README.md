@@ -46,6 +46,7 @@ const svg = renderSvg({
 | `lineHeight`                   | 1.6        | The distance from one line to the next, as a multiple of `size`.                                |
 | `letterSpacing`                | 0          | Room added after every letter, in scene units.                                                  |
 | `backface`                     | `true`     | `false` leaves the text out while it is seen from behind, where it reads mirrored.              |
+| `shade`                        | `false`    | `true` paints the letters as tubes under `shading: "soft"` and `"cel"`.                         |
 | `id`                           |            | An id for the group, for `@zpup/motion` and `@zpup/inspect` to find it by.                      |
 | `translate`, `rotate`, `scale` |            | Where the group is, how it is turned and how large it is.                                       |
 
@@ -143,6 +144,7 @@ The font has the 95 printable characters of ASCII: the letters of English, the d
 - Drawing time grows faster than the text: on a laptop, 4 ms for those 40 characters, 19 ms for 245 and 190 ms for 1,000. A text is for a few words. For a paragraph, put HTML next to the picture.
 - The letters are shapes to a screen reader too. Put the words in the scene's `title`.
 - Text is flat and has a back. From behind it reads mirrored, and `backface: false` leaves it out there.
+- With `shading: "soft"` or `"cel"` on the scene the letters stay in their one color. A line is a tube there, the line stroked seven times, which does not show at the width of a letter's line: a sentence of 55 characters was 176 KB that way and is 28 KB as it is drawn now. `shade: true` gives the tubes, for letters large enough to be things. Every stroke carries `shade: false` for this, which `@zpup/core` knows from 1.3.0.
 - `text` and `measureText` throw a `TypeError` when the text is not a string and a `RangeError` for an option they cannot use, with the option's name and what was received.
 
 ## Not here
