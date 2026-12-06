@@ -1,5 +1,6 @@
 import {
   box,
+  checkScene,
   compileScene,
   cone,
   cylinder,
@@ -9,6 +10,7 @@ import {
   type Node,
   path,
   rect,
+  renderSvg,
   type Scene,
 } from '@zpup/core';
 import {
@@ -588,6 +590,21 @@ describe('kit: dashed lines', () => {
     expect(line.children).toEqual([{ type: 'path', path: [{}, { x: 5 }], stroke: 2 }]);
   });
 
+  it('passes shade on to every dash, and leaves it out when it is not given', () => {
+    const plain = dashedLine([{}, { x: 40 }], { shade: false });
+    expect(plain.children?.length).toBe(5);
+    expect(plain.children?.every((dash) => (dash as { shade?: boolean }).shade === false)).toBe(
+      true,
+    );
+    expect(dashedLine([{}, { x: 40 }]).children?.every((dash) => !('shade' in dash))).toBe(true);
+    // Under soft shading a dash is a tube of seven strokes, and with `shade: false` one line.
+    const strokes = (children: Node[], shading: 'flat' | 'soft') =>
+      renderSvg({ width: 100, height: 100, shading, children }).match(/<path /g)?.length ?? 0;
+    const shaded = dashedLine([{}, { x: 40 }]);
+    expect(strokes([shaded], 'soft')).toBe(7 * strokes([shaded], 'flat'));
+    expect(strokes([plain], 'soft')).toBe(strokes([plain], 'flat'));
+  });
+
   it('never squeezes the gaps away', () => {
     // 27 long: three dashes of 10 would overlap, so there are two.
     const line = dashedLine([{}, { x: 27 }], { stroke: 0, dash: 10, gap: 1 });
@@ -667,6 +684,26 @@ describe('kit: arrows', () => {
     });
     const wide = arrow([{}, { x: 100 }], { dashed: { dash: 20, gap: 10 } });
     expect(wide.children?.[0]).toMatchObject({ path: [{}, { x: 18 }] });
+  });
+
+  it('passes shade on to its shaft, whole or dashed', () => {
+    const whole = arrow([{}, { x: 100 }], { shade: false });
+    expect(whole.children?.[0]).toEqual({
+      type: 'path',
+      path: [{}, { x: 90 }],
+      stroke: 2,
+      color: '#333',
+      shade: false,
+    });
+    const dashed = arrow([{}, { x: 100 }], { dashed: true, shade: false });
+    const shaft = dashed.children?.filter((child) => child.type === 'path') ?? [];
+    expect(shaft.length).toBeGreaterThan(5);
+    expect(shaft.every((dash) => (dash as { shade?: boolean }).shade === false)).toBe(true);
+    // The head is as it was: a cone whose faces have no tones of their own.
+    expect(whole.children?.at(-1)).toEqual(arrow([{}, { x: 100 }]).children?.at(-1));
+    expect(
+      checkScene({ width: 100, height: 100, shading: 'soft', children: [whole, dashed] }),
+    ).toEqual([]);
   });
 
   it('turns its head the way a curve ends', () => {

@@ -290,6 +290,7 @@ The head of an `arrow` is a `cone`, so it is an arrow from every side. It points
 | `head`       | 4 times the stroke   | How wide the head is.                                              |
 | `headLength` | 1.25 times its width | How long the head is. A shorter line is all head.                  |
 | `dashed`     | `false`              | `true` for a dashed shaft, or `{ dash, gap }` as for `dashedLine`. |
+| `shade`      | as a `path` has it   | `false` keeps the shaft plain under soft and cel shading.          |
 
 A `dashedLine` has a dash at each end, and the gaps give a little so that it comes out even.
 
@@ -299,6 +300,9 @@ A `dashedLine` has a dash at each end, and the gaps give a little so that it com
 | `color`  | `"#333"`           |                                                                                         |
 | `dash`   | 3 times the stroke | How long a dash looks, round ends included. At the stroke or under it, dashes are dots. |
 | `gap`    | twice the stroke   | The empty space between two dashes.                                                     |
+| `shade`  | as a `path` has it | `false` keeps the dashes plain under soft and cel shading.                              |
+
+With `shading: "soft"` or `"cel"` on the scene every dash is a tube, the line stroked seven times. `shade: false` keeps the lines in their one color, as one element each: a dashed line and a dashed arrow 160 units long are 4.4 KB that way and 24 KB without it. The head of an arrow is a cone, and those shade its round side either way. The option is passed on to the `path` nodes, which take it from `@zpup/core` 1.3.0.
 
 A curve is cut into 24 straight pieces. The numbers these two write are rounded to a thousandth of a unit.
 

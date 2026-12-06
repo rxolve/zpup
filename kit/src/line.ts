@@ -88,6 +88,12 @@ export interface DashedLineOptions {
   dash?: number;
   /** The empty space between two dashes. Default twice the stroke. */
   gap?: number;
+  /**
+   * `false` keeps the dashes in their one color under `shading: "soft"` and
+   * `"cel"`, which otherwise paint every dash as a tube. Default: as for any
+   * `path`, shaded.
+   */
+  shade?: boolean;
 }
 
 /** The dashes of a line, between two distances along it. */
@@ -114,17 +120,16 @@ function dashes(
   while (count > 1 && (until - count * drawn) / (count - 1) < stroke + gap / 2) count--;
   const step = count > 1 ? (until - drawn) / (count - 1) : 0;
   const color = options.color;
+  const look: { color?: string; shade?: boolean } = {};
+  if (color !== undefined) look.color = color;
+  if (options.shade !== undefined) look.shade = options.shade;
   const out: Node[] = [];
   for (let i = 0; i < count; i++) {
     const from = count > 1 ? i * step : 0;
     const to = count > 1 ? Math.min(until, from + drawn) : until;
     const points = cut(corners, far, Math.max(0, from), to);
     if (points.length === 0) continue;
-    out.push(
-      color === undefined
-        ? { type: 'path', path: points, stroke }
-        : { type: 'path', path: points, stroke, color },
-    );
+    out.push({ type: 'path', path: points, stroke, ...look });
   }
   return out;
 }
@@ -159,6 +164,12 @@ export interface ArrowOptions {
   headLength?: number;
   /** A dashed shaft: `true`, or the `dash` and `gap` of {@link dashedLine}. */
   dashed?: boolean | { dash?: number; gap?: number };
+  /**
+   * `false` keeps the shaft in its one color under `shading: "soft"` and
+   * `"cel"`, which otherwise paint it as a tube. The head is a cone, and
+   * those shade its round side either way. Default: as for any `path`, shaded.
+   */
+  shade?: boolean;
 }
 
 /**
@@ -183,9 +194,12 @@ export function arrow(points: readonly PathPoint[], options: ArrowOptions = {}):
       const pattern: DashedLineOptions = { stroke, color };
       if (dash !== undefined) pattern.dash = dash;
       if (gap !== undefined) pattern.gap = gap;
+      if (options.shade !== undefined) pattern.shade = options.shade;
       children.push(...dashes(corners, far, neck, pattern));
     } else {
-      children.push({ type: 'path', path: cut(corners, far, 0, neck), stroke, color });
+      const shaft: Node = { type: 'path', path: cut(corners, far, 0, neck), stroke, color };
+      if (options.shade !== undefined) shaft.shade = options.shade;
+      children.push(shaft);
     }
   }
   if (headLength > 0 && head > 0) {

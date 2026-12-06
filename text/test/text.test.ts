@@ -4,6 +4,8 @@ import {
   compileScene,
   type GroupNode,
   type PathNode,
+  renderSpinSvg,
+  renderSvg,
   type Scene,
   type VectorInput,
 } from '@zpup/core';
@@ -100,6 +102,7 @@ describe('text', () => {
             { x: 0, y: 12 },
           ],
           stroke: 3,
+          shade: false,
         },
       ],
     });
@@ -201,6 +204,27 @@ describe('text', () => {
       scale: 2,
       children: [],
     });
+  });
+
+  it('keeps its one color under soft and cel shading, unless asked for tubes', () => {
+    const words = text('Hi there', { size: 16, color: '#2b2f36' });
+    expect(strokes(words).every((s) => s.shade === false)).toBe(true);
+    const flat = renderSvg(scene(words));
+    // What flat shading draws, to the byte, still and turning.
+    expect(renderSvg({ ...scene(words), shading: 'soft' })).toBe(flat);
+    expect(renderSvg({ ...scene(words), shading: 'cel' })).toBe(flat);
+    expect(renderSpinSvg({ ...scene(words), shading: 'soft' }, { keyframes: 6 })).toBe(
+      renderSpinSvg(scene(words), { keyframes: 6 }),
+    );
+
+    // With `shade: true` the strokes are paths as any other, and soft shading paints tubes.
+    const tubes = text('Hi there', { size: 16, color: '#2b2f36', shade: true });
+    expect(strokes(tubes).every((s) => !('shade' in s))).toBe(true);
+    const soft = renderSvg({ ...scene(tubes), shading: 'soft' });
+    const count = (svg: string) => svg.match(/<path /g)?.length ?? 0;
+    expect(count(soft)).toBe(7 * count(flat));
+    expect(soft.length).toBeGreaterThan(3 * flat.length);
+    expect(checkScene({ ...scene(words, tubes), shading: 'soft' })).toEqual([]);
   });
 
   it('lines the text up with the origin', () => {
