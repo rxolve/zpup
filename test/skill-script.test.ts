@@ -211,6 +211,32 @@ describe('the script of the agent skill', () => {
     );
   });
 
+  it('does not call a line hidden that is too thin to be counted', async () => {
+    // Seen straight on, the edges of a frame half a pixel wide fall between
+    // the points that are counted. From a corner some of them are hit.
+    const wall = { type: 'box', id: 'wall', width: 60, height: 40, depth: 44, color: '#f3e2c0' };
+    const frame = (stroke: number) => ({
+      type: 'rect',
+      id: 'frame',
+      width: 12,
+      height: 12,
+      stroke,
+      color: '#222',
+      translate: { z: 23 },
+    });
+    const thin = sceneFile({ width: 200, height: 200, children: [wall, frame(0.5)] });
+    const [front, corner] = shows(
+      (await zpup(['render', thin.file, '--view', '0,0', '--view', '-22,-40'])).out,
+    );
+    expect(front).toMatch(
+      /^How much of each node with an id shows: wall \d+%, frame too thin to measure\.$/,
+    );
+    expect(corner).toMatch(/^How much of each node with an id shows: wall \d+%, frame 100%\.$/);
+    // A line of one pixel is counted from the front as well.
+    const wide = sceneFile({ width: 200, height: 200, children: [wall, frame(1)] });
+    expect(shows((await zpup(['render', wide.file])).out)[0]).toMatch(/, frame 100%\.$/);
+  });
+
   it('says where the drawing is cut off', async () => {
     const { file } = sceneFile({
       width: 160,

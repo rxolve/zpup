@@ -242,6 +242,8 @@ function showing(core, inspect, scene) {
   const order = idsOf(scene);
   const listed = [...nodes].sort(([a], [b]) => order.indexOf(a) - order.indexOf(b));
   const parts = listed.slice(0, MOST_IDS).map(([id, report]) => {
+    // A line thinner than a cell can fall between the points that are counted. Nothing is known about it then.
+    if (report.drawn === 0) return `${id} too thin to measure`;
     const percent = Math.round(report.fraction * 100);
     if (report.fraction >= PARTLY_HIDDEN) return `${id} ${percent}%`;
     const front = inFront(inspect, frame, id, report.bounds);
