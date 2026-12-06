@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
 One new option. It is on by default as things were, and a scene without it draws exactly as before.
 
