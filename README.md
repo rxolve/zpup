@@ -166,7 +166,7 @@ An ellipsoid is exactly as large as its sizes say. It takes one `color` and no `
 
 ### Soft shading
 
-By default every shape has one flat color. `shading: "soft"` on the scene shades round things from their color, as if lit from the upper left: dots, ellipsoids and the round surfaces of solids (the side of a cylinder or cone, the dome of a hemisphere) with a gradient, and thick lines as tubes. Flat shapes and lines stay as they are.
+By default every shape has one flat color. `shading: "soft"` on the scene shades round things from their color, as if lit from the upper left: dots, ellipsoids and the round surfaces of solids (the side of a cylinder or cone, the dome of a hemisphere) with a gradient, and lines as tubes. Filled flat shapes stay as they are.
 
 ```ts
 renderSvg({
@@ -178,6 +178,8 @@ renderSvg({
 ```
 
 The light belongs to the picture, not to the scene: it stays in the upper left when the view changes. In a turning picture, a ball keeps its shading all the way round, and so does the side of an upright cylinder or cone turning about the vertical axis. A side that is tilted changes direction on screen as it turns, and its shading follows in steps of 15 degrees.
+
+A line is a tube however thin it is, and a tube is the line stroked seven times. On the bars of a window or the whiskers of a cat that shows as nothing but a larger file. `shade: false` on a dot, a path or a flat shape keeps it in its one color, as one element: a house with four such lines went from 7.8 KB to 5.1 KB and looked the same.
 
 Shapes of the same color that cut into each other look like one shape when flat. With soft shading each has its own highlight, so the seam shows, and in a turning picture the moment one passes in front of the other shows too. Keep such shapes just touching, or leave the shading flat.
 

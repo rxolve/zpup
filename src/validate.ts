@@ -45,6 +45,8 @@ export interface NormalizedShape {
   readonly fill: boolean;
   /** `true` (both sides), `false` (front only) or the color of the back. */
   readonly backface: boolean | string;
+  /** Whether soft and cel shading paint it as a ball or a tube. */
+  readonly shade: boolean;
 }
 
 export interface NormalizedScene {
@@ -235,10 +237,10 @@ const SHAPE_KEYS = ['color', 'stroke', 'fill'] as const;
 const SOLID_KEYS = [...NODE_KEYS, ...SHAPE_KEYS, 'shade', 'inside'];
 // Flat shapes take `backface` as Zdog does. Solids are not flat: on the ones
 // that have it, `backface` is the color of a face (see FACE_KEYS).
-const FLAT_KEYS = [...NODE_KEYS, ...SHAPE_KEYS, 'backface'];
+const FLAT_KEYS = [...NODE_KEYS, ...SHAPE_KEYS, 'backface', 'shade'];
 export const KEYS_BY_TYPE: Readonly<Record<NodeType, readonly string[]>> = {
   group: NODE_KEYS,
-  dot: [...NODE_KEYS, 'color', 'stroke'],
+  dot: [...NODE_KEYS, 'color', 'stroke', 'shade'],
   path: [...FLAT_KEYS, 'path', 'closed'],
   ellipse: [...FLAT_KEYS, 'diameter', 'width', 'height'],
   rect: [...FLAT_KEYS, 'width', 'height'],
@@ -930,6 +932,11 @@ function readNode(c: Checker, input: unknown, path: Path): NormalizedNode | unde
     const fill = readFill(c, input, path, nodeId, shapeType !== undefined && isSolid(shapeType));
     const backface =
       shapeType !== undefined && !isSolid(shapeType) ? readBackface(c, input, path, nodeId) : true;
+    // On a dot, a line or a flat shape, `shade` is about soft and cel shading only.
+    const shaded =
+      shapeType !== undefined && !isSolid(shapeType)
+        ? readBoolean(c, input, 'shade', path, nodeId, true)
+        : true;
     const size = { min: 0, example: '20' };
     const dimension = (key: string) =>
       present(key) ? readNumber(c, input, key, path, nodeId, size) : undefined;
@@ -1035,7 +1042,7 @@ function readNode(c: Checker, input: unknown, path: Path): NormalizedNode | unde
       }
       if (ok) solid = { kind: shapeType, ...dims, color, stroke, shade, faces, open, inside };
     }
-    if (geometry) shape = { geometry, color, stroke, fill, backface };
+    if (geometry) shape = { geometry, color, stroke, fill, backface, shade: shaded };
   }
   if (lenient || type === undefined) return undefined;
   return {

@@ -153,7 +153,7 @@ export function joinPieces(pieces: readonly Piece[], order: readonly number[]): 
           y: start.y,
           radius: first.stroke / 2,
           color: paintedColor(first),
-          soft: 'ball',
+          soft: first.soft === 'none' ? 'none' : 'ball',
           depth,
           nodeId: first.nodeId,
           nodePath: first.nodePath,

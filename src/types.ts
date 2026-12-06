@@ -80,6 +80,13 @@ export interface ShapeBase extends NodeBase {
    * exactly when it turns edge-on, so it never pops in a turning animation.
    */
   backface?: boolean | string;
+  /**
+   * Set to false to keep the shape in its one color under `shading: "soft"`
+   * and `"cel"`. Those paint every line that is not filled as a tube, however
+   * thin it is, which is several strokes for one line. Nothing changes for a
+   * filled shape or in a scene with flat shading. Default true.
+   */
+  shade?: boolean;
 }
 
 /** An invisible container used to move, rotate and scale its children together. */
@@ -106,6 +113,11 @@ export interface DotNode extends NodeBase {
   color?: string;
   /** The dot's diameter in scene units. Default 1. */
   stroke?: number;
+  /**
+   * Set to false to keep the dot in its one color under `shading: "soft"`
+   * and `"cel"`, which otherwise paint it as a ball. Default true.
+   */
+  shade?: boolean;
 }
 
 /**
@@ -350,10 +362,11 @@ export interface Scene {
   title?: string;
   /**
    * How round things are painted. `"flat"` (default) gives each one a single
-   * color. `"soft"` shades dots, thick lines and the round surfaces of
-   * solids, as if lit from the upper left; flat shapes stay as they are.
-   * `"cel"` shades the same things in two tones with a hard edge between
-   * them, like a print or a cartoon.
+   * color. `"soft"` shades dots, lines and the round surfaces of solids, as
+   * if lit from the upper left; filled flat shapes stay as they are. `"cel"`
+   * shades the same things in two tones with a hard edge between them, like
+   * a print or a cartoon. A dot or a line with `shade: false` is left out of
+   * both.
    */
   shading?: 'flat' | 'soft' | 'cel';
   /**
