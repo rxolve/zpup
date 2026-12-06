@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - `dashedLine` and `arrow` take `shade` and pass it on to the lines they make. `shade: false` keeps those in their one color under `shading: "soft"` and `"cel"`, where every dash is otherwise a tube of seven strokes: a dashed line and a dashed arrow 160 units long are 4.4 KB that way and 24 KB without it. Left out, nothing changes. The head of an arrow is a cone, which soft shading shades either way. The option needs `@zpup/core` 1.3.0 or later.
 

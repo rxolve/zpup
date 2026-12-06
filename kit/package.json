@@ -1,6 +1,6 @@
 {
   "name": "@zpup/kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Helpers that write Zpup scenes: fit a frame, measure and place nodes, put a detail on a ball, point one thing at another, add a shadow, an arrow or a dashed line, and swap colors.",
   "license": "MIT",
   "author": "rxolve",

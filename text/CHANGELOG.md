@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - Letters keep their one color under `shading: "soft"` and `"cel"`. They were painted as tubes there, as any line is: every stroke of a letter stroked seven times, which does not show at the width of a letter's line. A sentence of 55 characters was 176 KB with soft shading and is 28 KB, what it is with flat shading. `shade: true` in the options gives the tubes back. A text in a scene with flat shading is drawn as before.
 - Every stroke of a text has `shade: false` for this, an option that `@zpup/core` has from 1.3.0. An older one answers that it does not know the option, so the package needs `@zpup/core` 1.3.0 or later.
