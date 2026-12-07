@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * so it has a ceiling. A change that goes over it has to raise the ceiling
  * here, where it is seen and can be weighed.
  */
-const CEILING = 60_000;
+const CEILING = 62_000;
 
 interface Bundler {
   rolldown(options: object): Promise<{

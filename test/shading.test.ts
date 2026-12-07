@@ -1,18 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import {
+  box,
   checkScene,
   compileScene,
   cylinder,
+  type DotNode,
   dot,
   ellipse,
+  ellipsoid,
+  type GroupNode,
+  group,
   hemisphere,
+  type PyramidNode,
   path,
+  pyramid,
   rect,
   renderSpinSvg,
   renderSvg,
   type Scene,
 } from '../src/index.ts';
+import { ballPaints, compilePieces } from '../src/pieces.ts';
 import { sideKind } from '../src/shading.ts';
+import { normalizeScene } from '../src/validate.ts';
 
 const scene = (children: Scene['children'], more: Partial<Scene> = {}): Scene => ({
   width: 200,
@@ -302,6 +311,191 @@ describe('cel shading', () => {
   it('works in a turning picture', () => {
     const svg = renderSpinSvg(scene([ball], { shading: 'cel' }));
     expect(svg).toContain('<radialGradient id="zc-b-e8a865"');
+  });
+});
+
+describe('a solid with shade: false sunk into a dot of its color', () => {
+  const color = '#e0a458';
+  // A cat's ear as llms.txt places it, and a head off the middle of the picture.
+  const ear = (z: number, more: Partial<PyramidNode> = {}) =>
+    group({
+      rotate: { z },
+      children: [
+        pyramid({
+          width: 22,
+          depth: 14,
+          height: 24,
+          translate: { y: -29 },
+          color,
+          shade: false,
+          ...more,
+        }),
+      ],
+    });
+  const head = (ears = [ear(-30), ear(30)], skull: Partial<DotNode> = {}): GroupNode =>
+    group({
+      translate: { x: 12, y: 6 },
+      children: [dot({ stroke: 64, color, ...skull }), ...ears],
+    });
+  const cat = (more: Partial<Scene> = {}, children = [head()]) =>
+    scene(children, { shading: 'soft', ...more });
+  const numbers = (d: string) => (d.match(/-?[\d.]+/g) ?? []).map(Number);
+  const stopsOf = (svg: string, id: string) =>
+    new RegExp(`<radialGradient id="${id}"[^>]*>(.*?)</radialGradient>`).exec(svg)?.[1];
+  const circleOf = (svg: string, r: number) => {
+    const m = new RegExp(`<circle cx="([-\\d.]+)" cy="([-\\d.]+)" r="${r}"`).exec(svg);
+    return [m?.[1], m?.[2]];
+  };
+  const onBall =
+    /<path d="([^"]+)" fill="url\(#zs-r32-e0a458\)" stroke="url\(#zs-r32-e0a458\)"[^>]* transform="translate\(([-\d.]+) ([-\d.]+)\)"\/>/g;
+
+  it("paints it with the dot's gradient, laid where the dot's is", () => {
+    const svg = renderSvg(cat());
+    expect(svg).toContain(
+      '<radialGradient id="zs-r32-e0a458" gradientUnits="userSpaceOnUse" cx="-6.4" cy="-8.96" r="44.8" fx="-10.24" fy="-12.8">',
+    );
+    // The dot's own gradient, with its box from -32 to 32 around the origin.
+    expect(svg).toContain(
+      '<radialGradient id="zs-b-e0a458" cx="0.4" cy="0.36" r="0.7" fx="0.34" fy="0.3">',
+    );
+    expect(stopsOf(svg, 'zs-r32-e0a458')).toBe(stopsOf(svg, 'zs-b-e0a458'));
+    const faces = [...svg.matchAll(onBall)];
+    expect(faces.length).toBeGreaterThanOrEqual(4);
+    // Each face is drawn from the dot's middle and moved there.
+    for (const face of faces) expect([face[2], face[3]]).toEqual(circleOf(svg, 32));
+  });
+
+  it('draws it where a flat picture draws it', () => {
+    const soft = [...renderSvg(cat()).matchAll(onBall)];
+    const flat = [
+      ...renderSvg(cat({ shading: 'flat' })).matchAll(/<path d="([^"]+)" fill="#e0a458"/g),
+    ];
+    expect(soft).toHaveLength(flat.length);
+    soft.forEach((face, i) => {
+      const at = [Number(face[2]), Number(face[3])];
+      const moved = numbers(face[1] as string).map((v, k) => v + (at[k % 2] as number));
+      numbers(flat[i]?.[1] as string).forEach((v, k) => {
+        expect(moved[k]).toBeCloseTo(v, 1);
+      });
+    });
+  });
+
+  it('says so on the items of a frame, and only with soft and cel shading', () => {
+    const items = compileScene(cat()).items;
+    const [x, y] = circleOf(renderSvg(cat()), 32).map(Number);
+    const faces = items.filter((item) => item.kind === 'path');
+    expect(faces.length).toBeGreaterThan(0);
+    for (const face of faces) {
+      expect(face.ball?.radius).toBe(32);
+      expect(face.ball?.x).toBeCloseTo(x as number, 2);
+      expect(face.ball?.y).toBeCloseTo(y as number, 2);
+    }
+    for (const item of compileScene(cat({ shading: 'flat' })).items)
+      expect('ball' in item).toBe(false);
+    expect(renderSvg(cat({ shading: 'flat' }))).not.toContain('transform');
+  });
+
+  it('leaves alone what is not such a solid or such a dot', () => {
+    const none = (svg: string) => {
+      expect(svg).not.toContain('gradientUnits');
+      expect(svg).not.toContain('transform');
+    };
+    // Shaded faces are lighter and darker than the ball: they show anyway.
+    none(renderSvg(cat({}, [head([ear(-30, { shade: true })])])));
+    none(renderSvg(cat({}, [head([ear(-30, { color: '#d0402b' })])])));
+    // Lifted off the ball, no corner of it is inside.
+    none(renderSvg(cat({}, [head([ear(-30, { translate: { y: -40 } })])])));
+    // An open solid shows its inside.
+    none(renderSvg(cat({}, [head([ear(-30, { bottomFace: false })])])));
+    // A dot that is not shaded has no gradient to give.
+    none(renderSvg(cat({}, [head([ear(-30)], { shade: false })])));
+    // An ellipsoid is a ball itself, shaded as one.
+    const egg = ellipsoid({ width: 20, height: 30, depth: 20, translate: { y: -30 }, color });
+    none(renderSvg(cat({}, [group({ children: [dot({ stroke: 64, color }), egg] })])));
+  });
+
+  it('keeps a face that has a color of its own in that color', () => {
+    const svg = renderSvg(cat({}, [head([ear(-30, { frontFace: '#ffffff' })])]));
+    expect(svg).toMatch(/<path d="[^"]+" fill="#ffffff"/);
+    expect([...svg.matchAll(onBall)].length).toBeGreaterThan(0);
+  });
+
+  it('takes the shading of the dot most of its corners are in', () => {
+    // A box from x -5 to 20: four corners in the first dot, all eight in the second.
+    const block = box({
+      width: 25,
+      height: 10,
+      depth: 10,
+      translate: { x: 7.5 },
+      color,
+      shade: false,
+    });
+    const svg = renderSvg(
+      scene(
+        [
+          dot({ translate: { x: -20 }, stroke: 44, color }),
+          dot({ translate: { x: 8 }, stroke: 40, color }),
+          block,
+        ],
+        { shading: 'soft', rotate: {} },
+      ),
+    );
+    const [x, y] = circleOf(svg, 20);
+    expect(svg).toContain('id="zs-r20-e0a458"');
+    expect(svg).not.toContain('zs-r22-');
+    expect(svg).toContain(`transform="translate(${x} ${y})"`);
+  });
+
+  it('pairs the same faces with the same dot at every angle', () => {
+    const s = normalizeScene(cat());
+    const first = [...ballPaints(compilePieces(s))];
+    expect(first.length).toBeGreaterThan(0);
+    for (let y = 0; y < 360; y += 15) {
+      for (const x of [-60, 0, 45]) {
+        expect([...ballPaints(compilePieces(s, { x, y, z: 0 }))]).toEqual(first);
+      }
+    }
+  });
+
+  it('works with cel shading', () => {
+    const svg = renderSvg(cat({ shading: 'cel' }));
+    expect(svg).toContain('<radialGradient id="zc-r32-e0a458" gradientUnits="userSpaceOnUse"');
+    expect(stopsOf(svg, 'zc-r32-e0a458')).toBe(stopsOf(svg, 'zc-b-e0a458'));
+    expect(svg).not.toContain('zs-');
+  });
+
+  it('moves the faces with the dot in a turning picture, from the still picture on', () => {
+    const svg = renderSpinSvg(cat());
+    const still = renderSvg(cat(), { precision: 1 });
+    const faces = [
+      ...svg.matchAll(
+        /<path id="[^"]+" d="([^"]+)" fill="url\(#zs-r32-e0a458\)"[^>]* transform="translate\(([-\d.]+ [-\d.]+)\)">(.*?)<\/path>/g,
+      ),
+    ];
+    // Every face of both ears, those turned away included.
+    expect(faces).toHaveLength(10);
+    const head =
+      /<circle id="[^"]+" cx="([-\d.]+)" cy="([-\d.]+)" r="32" fill="url\(#zs-b-e0a458\)">(.*?)<\/circle>/.exec(
+        svg,
+      );
+    const valuesOf = (animations: string, name: string) =>
+      [...animations.matchAll(/attributeName="(\w+)"[^>]*values="([^"]+)"/g)]
+        .find((m) => m[1] === name)?.[2]
+        ?.split(';');
+    const cx = valuesOf(head?.[3] ?? '', 'cx') as string[];
+    const cy = valuesOf(head?.[3] ?? '', 'cy') as string[];
+    expect(cx.length).toBeGreaterThan(2);
+    for (const face of faces) {
+      const animations = face[3] as string;
+      expect(animations).toContain('<animateTransform attributeName="transform" type="translate"');
+      expect(valuesOf(animations, 'transform')).toEqual(cx.map((v, k) => `${v} ${cy[k]}`));
+      expect(face[2]).toBe(`${head?.[1]} ${head?.[2]}`);
+    }
+    // The faces the still picture shows start where it draws them.
+    const starts = new Set(faces.map((face) => `${face[1]}|${face[2]}`));
+    for (const face of still.matchAll(onBall)) {
+      expect(starts.has(`${face[1]}|${face[2]} ${face[3]}`)).toBe(true);
+    }
   });
 });
 

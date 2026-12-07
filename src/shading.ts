@@ -8,8 +8,12 @@
  * large. The light is fixed to the picture, not to the scene: a ball looks
  * the same from every side, which is also why a turning picture needs no
  * extra animation for it.
+ *
+ * One kind is sized otherwise: the gradient of a ball for the faces of a
+ * solid sunk into it, laid around the origin by the ball's radius, so that
+ * the faces, drawn from the ball's middle, match the ball (see `around`).
  */
-import { parseColor } from './color.ts';
+import { parseColor, type Rgba } from './color.ts';
 import type { Vec3 } from './math.ts';
 
 /**
@@ -42,8 +46,18 @@ export function sideKind(axis: Vec3): SoftKind {
   return `side:${degrees === -45 ? 135 : degrees === 0 ? 0 : degrees}`;
 }
 
+/** A gradient stop in `color` moved toward white or black by `amount` (see {@link tint}). */
+function stop(c: Rgba, offset: number, amount: number): string {
+  return `<stop offset="${offset}" stop-color="${tint(c, amount)}"/>`;
+}
+
+/** The stops of cel shading: two at one offset make its hard edge. */
+function celStops(c: Rgba, edge: number): string {
+  return `${stop(c, 0, CEL_LIGHT)}${stop(c, edge, CEL_LIGHT)}${stop(c, edge, CEL_DARK)}${stop(c, 1, CEL_DARK)}`;
+}
+
 /** `color` moved toward white (positive) or black (negative) by a fraction. */
-function tint(c: { r: number; g: number; b: number; a: number }, amount: number): string {
+function tint(c: Rgba, amount: number): string {
   const mix = (v: number) => Math.round(amount >= 0 ? v + (255 - v) * amount : v * (1 + amount));
   const hex = (v: number) => v.toString(16).padStart(2, '0');
   const out = `#${hex(mix(c.r))}${hex(mix(c.g))}${hex(mix(c.b))}`;
@@ -59,7 +73,24 @@ const SIDE_STEP = 15;
  * on the ball it darkened the whole rim, and a ball a few pixels wide showed
  * as a dark ring.
  */
-const BALL = 'cx="0.4" cy="0.36" r="0.7" fx="0.34" fy="0.3"';
+const BALL = { cx: 0.4, cy: 0.36, r: 0.7, fx: 0.34, fy: 0.3 } as const;
+
+/** {@link BALL} as attributes, in bounding-box units. */
+const BALL_IN_BOX = `cx="${BALL.cx}" cy="${BALL.cy}" r="${BALL.r}" fx="${BALL.fx}" fy="${BALL.fy}"`;
+
+/**
+ * {@link BALL} as attributes for a ball of the given radius whose middle is
+ * the origin: its bounding box runs from -radius to radius.
+ */
+function ballAround(radius: number): string {
+  const at = (share: number) => roundTo4((2 * share - 1) * radius);
+  return `gradientUnits="userSpaceOnUse" cx="${at(BALL.cx)}" cy="${at(BALL.cy)}" r="${roundTo4(2 * BALL.r * radius)}" fx="${at(BALL.fx)}" fy="${at(BALL.fy)}"`;
+}
+
+function roundTo4(value: number): string {
+  const rounded = Math.round(value * 1e4) / 1e4;
+  return rounded === 0 ? '0' : String(rounded);
+}
 
 /**
  * The gradient vector for a direction in degrees, in bounding-box units:
@@ -94,32 +125,57 @@ export class Gradients {
    */
   paint(color: string, kind: SoftKind | undefined): string {
     if (kind === undefined || kind === 'none') return color;
-    const c = parseColor(color);
-    if (!c) return color;
-    // The id says what the gradient is, so the same id always means the same
-    // gradient, also across pictures inlined in one page.
-    const base = tint(c, 0).slice(1);
-    const id = `${this.cel ? 'zc' : 'zs'}-${kind === 'ball' ? 'b' : `l${kind.slice(5).replace('-', 'm')}`}-${base}`;
-    if (!this.made.has(id)) {
-      const stop = (offset: number, amount: number) =>
-        `<stop offset="${offset}" stop-color="${tint(c, amount)}"/>`;
-      // Two stops at one offset make the hard edge of cel shading.
-      const two = (edge: number) =>
-        `${stop(0, CEL_LIGHT)}${stop(edge, CEL_LIGHT)}${stop(edge, CEL_DARK)}${stop(1, CEL_DARK)}`;
-      const ball = this.cel
-        ? two(CEL_BALL_EDGE)
-        : `${stop(0, 0.3)}${stop(0.5, 0)}${stop(1, -0.24)}`;
-      const side = this.cel
-        ? two(CEL_SIDE_EDGE)
-        : `${stop(0, 0.1)}${stop(0.26, 0.26)}${stop(0.62, 0)}${stop(1, -0.24)}`;
-      this.made.set(
-        id,
-        kind === 'ball'
-          ? `<radialGradient id="${id}" ${BALL}>${ball}</radialGradient>`
-          : `<linearGradient id="${id}" ${gradientVector(Number(kind.slice(5)))}>${side}</linearGradient>`,
+    if (kind === 'ball') {
+      return this.use(
+        color,
+        'b',
+        (id, c) => `<radialGradient id="${id}" ${BALL_IN_BOX}>${this.ball(c)}</radialGradient>`,
       );
     }
+    const degrees = kind.slice(5);
+    return this.use(color, `l${degrees.replace('-', 'm')}`, (id, c) => {
+      const stops = this.cel
+        ? celStops(c, CEL_SIDE_EDGE)
+        : `${stop(c, 0, 0.1)}${stop(c, 0.26, 0.26)}${stop(c, 0.62, 0)}${stop(c, 1, -0.24)}`;
+      return `<linearGradient id="${id}" ${gradientVector(Number(degrees))}>${stops}</linearGradient>`;
+    });
+  }
+
+  /**
+   * The paint of a ball of the given color and radius, for a shape drawn
+   * with its origin at the ball's middle: where the two overlap, they are
+   * painted alike. The radius goes in the id, so a shape on another ball of
+   * the same size, wherever it is, uses the same gradient. Returns the color
+   * itself when it cannot be read as numbers.
+   */
+  around(color: string, radius: number): string {
+    return this.use(
+      color,
+      `r${String(radius).replace('.', 'p')}`,
+      (id, c) =>
+        `<radialGradient id="${id}" ${ballAround(radius)}>${this.ball(c)}</radialGradient>`,
+    );
+  }
+
+  /**
+   * `url(#id)` for the gradient of `kind` in `color`, made by `make` the
+   * first time, or the color itself when it cannot be read as numbers. The id
+   * says what the gradient is, so the same id always means the same
+   * gradient, also across pictures inlined in one page.
+   */
+  private use(color: string, kind: string, make: (id: string, c: Rgba) => string): string {
+    const c = parseColor(color);
+    if (!c) return color;
+    const id = `${this.cel ? 'zc' : 'zs'}-${kind}-${tint(c, 0).slice(1)}`;
+    if (!this.made.has(id)) this.made.set(id, make(id, c));
     return `url(#${id})`;
+  }
+
+  /** The stops of a ball. */
+  private ball(c: Rgba): string {
+    return this.cel
+      ? celStops(c, CEL_BALL_EDGE)
+      : `${stop(c, 0, 0.3)}${stop(c, 0.5, 0)}${stop(c, 1, -0.24)}`;
   }
 
   defs(): string[] {

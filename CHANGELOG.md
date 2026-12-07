@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+A picture changes only where a solid with `shade: false` is sunk into a dot of its color under soft or cel shading.
+
+- Such a solid is painted with the dot's gradient, laid where the dot's is. It used to keep one tone on the shaded ball, so an ear sunk into a head showed as a flat patch at its root: at a cat's own view, 167 square pixels of the head in a 200 by 200 picture. Inside the head the picture is now the same as without the ear, and where the ear sticks out it goes on into the head's light and shade. The faces are drawn from the dot's middle and moved there with a `transform`, and the gradient's id names only the color and the radius (`zs-r32-e0a458`), so `@zpup/motion` moves such a face with its dot, and `renderSpinSvg` does the same. A face with a color of its own, an open solid, and a solid sunk into an ellipsoid or a hemisphere stay as they were.
+- The items of a `Frame` have an optional `ball` field for such a face: the dot's middle and radius, in pixels. Its type is exported as `BallPlace`.
+- A bundle that imports `renderSvg` grows by 1.9 KB, to 60.8 KB.
+
 ## 1.3.0
 
 One new option. It is on by default as things were, and a scene without it draws exactly as before.

@@ -8,6 +8,7 @@ import {
 import { controlPoints, flatten, type PathGeometry, type Segment } from './geometry.ts';
 import { lerp, type Vec3 } from './math.ts';
 import {
+  ballPaints,
   compilePieces,
   FACING_EPSILON,
   type Piece,
@@ -471,9 +472,14 @@ function spinToSvg(s: NormalizedScene, o: ResolvedSpinOptions, epochs: readonly 
     const keyTimes = times
       ? ` keyTimes="${[...times, 1].map((t) => formatNumber(t, KEY_TIME_DIGITS)).join(';')}"`
       : '';
+    // A transform is animated by its own element, which takes the kind of transform.
+    const element =
+      attribute === 'transform'
+        ? 'animateTransform attributeName="transform" type="translate"'
+        : `animate attributeName="${attribute}"`;
     return {
       start,
-      animate: `<animate attributeName="${attribute}" ${timing}${keyTimes} values="${[...values, start].join(';')}"/>`,
+      animate: `<${element} ${timing}${keyTimes} values="${[...values, start].join(';')}"/>`,
     };
   };
 
@@ -490,6 +496,9 @@ function spinToSvg(s: NormalizedScene, o: ResolvedSpinOptions, epochs: readonly 
   const defs: string[] = [];
   const cel = s.shading === 'cel';
   const gradients = s.shading === 'flat' ? undefined : new Gradients(cel);
+  // Faces painted with the gradient of the dot they are sunk into, with the
+  // dot. The answer is the same at every angle (see `ballPaints`).
+  const balls = gradients ? ballPaints(first) : new Map<number, number>();
   // The line around the silhouette: each piece once more in the line's
   // color, wider by the line on each side, placed under every paint order.
   const ink = s.outline > 0 ? s.outline * s.zoom : 0;
@@ -575,6 +584,42 @@ function spinToSvg(s: NormalizedScene, o: ResolvedSpinOptions, epochs: readonly 
         inked.add(i);
       }
       const tube = gradients !== undefined && !piece.fill && piece.stroke > 0 && !piece.soft;
+      const ball = balls.get(i);
+      if (gradients && ball !== undefined) {
+        // Drawn from the dot's middle and moved there, as the still picture
+        // does: the outline and the move both go through the same key
+        // times, so the face is where it is in the other pieces' animation.
+        const dot = (first[ball] as Piece).stroke / 2;
+        const middles = times
+          ? times.map((t) => (at(t)[ball] as Piece).geometry.start)
+          : keyframes.map((f) => (f[ball] as Piece).geometry.start);
+        const places = middles.map((m) => [n(m.x), n(m.y)] as const);
+        const local = animated(
+          'd',
+          frames.map((g, k) => {
+            const [x, y] = places[k] as readonly [string, string];
+            return pathData(g, n, Number(x), Number(y));
+          }),
+          even ? undefined : times,
+        );
+        const move = animated(
+          'transform',
+          places.map(([x, y]) => `${x} ${y}`),
+          even ? undefined : times,
+        );
+        const animate = local.animate + move.animate;
+        for (const side of sides) {
+          const color = escapeXml(gradients.around(sideColor(piece, side), Number(n(dot))));
+          const outline =
+            piece.stroke > 0
+              ? ` stroke="${color}" stroke-width="${n(piece.stroke)}" stroke-linecap="round" stroke-linejoin="round"`
+              : '';
+          const element = `<path id="${ref(i, side)}" d="${local.start}" fill="${piece.fill ? color : 'none'}"${outline} transform="translate(${move.start})"`;
+          defs.push(animate === '' ? `${element}/>` : `${element}>${animate}</path>`);
+          drawn.add(ref(i, side));
+        }
+        return;
+      }
       for (const side of sides) {
         const layers = tube ? tubeLayers(sideColor(piece, side), cel) : undefined;
         if (layers) {
@@ -831,13 +876,12 @@ function distanceToSegment(p: Vec3, a: Vec3, b: Vec3): number {
   return Math.hypot(p.x - (a.x + dx * t), p.y - (a.y + dy * t));
 }
 
-function pathData(g: PathGeometry, n: (value: number) => string): string {
-  let d = `M${n(g.start.x)} ${n(g.start.y)}`;
+/** The `d` of an outline, moved by `-dx`, `-dy`. */
+function pathData(g: PathGeometry, n: (value: number) => string, dx = 0, dy = 0): string {
+  const at = (p: Vec3) => `${n(p.x - dx)} ${n(p.y - dy)}`;
+  let d = `M${at(g.start)}`;
   for (const seg of g.segments) {
-    d +=
-      seg.kind === 'line'
-        ? `L${n(seg.to.x)} ${n(seg.to.y)}`
-        : `C${n(seg.c1.x)} ${n(seg.c1.y)} ${n(seg.c2.x)} ${n(seg.c2.y)} ${n(seg.to.x)} ${n(seg.to.y)}`;
+    d += seg.kind === 'line' ? `L${at(seg.to)}` : `C${at(seg.c1)} ${at(seg.c2)} ${at(seg.to)}`;
   }
   return g.closed ? `${d}Z` : d;
 }

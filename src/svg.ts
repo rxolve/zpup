@@ -185,11 +185,25 @@ function itemToSvg(
   cel: boolean,
   node: string,
 ): string {
-  const color = escapeXml(gradients ? gradients.paint(item.color, item.soft) : item.color);
   if (item.kind === 'dot') {
+    const color = escapeXml(gradients ? gradients.paint(item.color, item.soft) : item.color);
     return `<circle cx="${n(item.x)}" cy="${n(item.y)}" r="${n(item.radius)}" fill="${color}"${node}/>`;
   }
-  const d = item.commands.map((c) => commandToSvg(c, n)).join('');
+  // A face painted with the gradient of the dot it is sunk into is drawn from
+  // the dot's middle and moved there, the gradient being laid around the
+  // origin: one gradient serves every dot of that color and size, and a face
+  // that moves with its dot in an animation keeps its paint.
+  const ball = gradients && item.ball;
+  const x = ball ? n(ball.x) : '0';
+  const y = ball ? n(ball.y) : '0';
+  const color = escapeXml(
+    !gradients
+      ? item.color
+      : ball
+        ? gradients.around(item.color, Number(n(ball.radius)))
+        : gradients.paint(item.color, item.soft),
+  );
+  const d = item.commands.map((c) => commandToSvg(c, n, Number(x), Number(y))).join('');
   // A thick line with nothing filled is a tube.
   const layers =
     gradients && !item.fill && item.stroke > 0 && item.soft === undefined
@@ -208,16 +222,18 @@ function itemToSvg(
     item.stroke > 0
       ? ` stroke="${color}" stroke-width="${n(item.stroke)}" stroke-linecap="round" stroke-linejoin="round"`
       : '';
-  return `<path d="${d}" fill="${fill}"${stroke}${node}/>`;
+  const move = ball ? ` transform="translate(${x} ${y})"` : '';
+  return `<path d="${d}" fill="${fill}"${stroke}${move}${node}/>`;
 }
 
-function commandToSvg(c: PathCommand, n: (value: number) => string): string {
+/** A path command, moved by `-dx`, `-dy`. */
+function commandToSvg(c: PathCommand, n: (value: number) => string, dx = 0, dy = 0): string {
   switch (c.op) {
     case 'M':
     case 'L':
-      return `${c.op}${n(c.x)} ${n(c.y)}`;
+      return `${c.op}${n(c.x - dx)} ${n(c.y - dy)}`;
     case 'C':
-      return `C${n(c.x1)} ${n(c.y1)} ${n(c.x2)} ${n(c.y2)} ${n(c.x)} ${n(c.y)}`;
+      return `C${n(c.x1 - dx)} ${n(c.y1 - dy)} ${n(c.x2 - dx)} ${n(c.y2 - dy)} ${n(c.x - dx)} ${n(c.y - dy)}`;
     case 'Z':
       return 'Z';
   }
