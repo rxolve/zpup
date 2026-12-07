@@ -12,6 +12,7 @@ import {
   makeLevel,
   type Random,
   seeded,
+  startView,
   type Turn,
 } from './puzzle-level.ts';
 import { PUP } from './puzzle-levels.ts';
@@ -49,28 +50,18 @@ let progress = 1;
 let started = 0;
 let animation = 0;
 
-/** A new level, seen from a view well away from the answer. */
+/** A new level, seen from a view well away from the answer with every piece on the stage. */
 function newLevel(random: Random): void {
   cancelAnimationFrame(animation);
-  // Back to scattered pieces first: the views below are measured with them.
+  // Back to scattered pieces, as a level is played.
   found = false;
   progress = 1;
   level = makeLevel(spec, random);
   const target = compileScene(levelScene(spec, level.offsets, spec.answer));
   measure = likeness(target, CELL);
-  const a = spec.answer;
-  // A view that shows little of the picture. Almost every one does, and a
-  // few tries are enough.
-  for (let tries = 0; tries < 20; tries++) {
-    const side = random() < 0.5 ? -1 : 1;
-    view = {
-      x: Math.max(-60, Math.min(60, a.x + side * (15 + random() * 25))),
-      y: wrapDegrees(a.y + (random() < 0.5 ? -1 : 1) * (60 + random() * 70)),
-    };
-    if (measure(frame()) <= 0.05) break;
-  }
+  view = startView(level, measure, random);
   started = performance.now();
-  goal.innerHTML = renderSvg(silhouette(levelScene(spec, level.offsets, a)));
+  goal.innerHTML = renderSvg(silhouette(levelScene(spec, level.offsets, spec.answer)));
   status.textContent = 'Drag the pieces, or use the arrow keys.';
   stage.classList.remove('found');
   draw();
