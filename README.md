@@ -12,6 +12,8 @@ These four pictures come from [one scene](examples/lighthouse.ts): eleven solids
 
 **[Play a small game drawn with it](https://rxolve.github.io/zpup/game/)**: a person, a tree, a cabin and three animals, each written once as JSON by an AI model and drawn in every direction and pose as a sprite sheet.
 
+**[Solve a puzzle drawn with it](https://rxolve.github.io/zpup/puzzle/)**: the pieces of a pup hang apart, and you turn them until they line up into the picture. The page draws every frame as you turn it and checks the answer with `@zpup/inspect`.
+
 **[Use it from an AI model](#with-an-ai-model)**: an MCP server lets Claude and other models write a scene, look at the picture and correct it. In Claude Code, `claude mcp add zpup -- npx -y @zpup/mcp`.
 
 ## Compared with Zdog

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find the view · Zpup</title>
+<meta name="description" content="A puzzle drawn with Zpup: turn the hanging pieces until they make the picture.">
+<link rel="stylesheet" href="puzzle.css">
+<script type="importmap">{ "imports": { "@zpup/core": "../lib/index.js", "@zpup/inspect": "../lib/inspect/index.js" } }</script>
+<script type="module" src="../puzzle.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Find the view</h1>
+    <p>The pieces hang apart. Turn them until they line up into the picture.</p>
+  </header>
+  <div class="board">
+    <div id="stage" class="stage" role="application" aria-roledescription="turnable puzzle" aria-label="Pieces" aria-describedby="status"></div>
+    <aside class="side">
+      <figure class="goal">
+        <div id="goal"></div>
+        <figcaption>The shape to find</figcaption>
+      </figure>
+      <div class="meter" aria-hidden="true"><div id="bar"></div></div>
+      <p id="score" class="score" aria-live="off">0%</p>
+      <p id="status" class="status" aria-live="polite"></p>
+      <button id="shuffle" type="button">New pieces</button>
+    </aside>
+  </div>
+  <footer>
+    Drawn as you turn it with <a href="https://github.com/rxolve/zpup">Zpup</a>, and checked with <code>@zpup/inspect</code>. <a href="../">Playground</a> · <a href="../game/">Sprite demo</a>
+  </footer>
+</main>
+<script type="application/json" id="level">{}</script>
+</body>
+</html>

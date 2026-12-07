@@ -47,7 +47,7 @@
     "test": "vitest run",
     "example": "node examples/render.ts && node examples/compare.ts",
     "schema": "node schema/build.ts",
-    "playground:build": "pnpm run build && node playground/build.ts",
+    "playground:build": "pnpm --dir inspect run build && node playground/build.ts",
     "bench": "node bench/run.ts",
     "bench:report": "node bench/report.ts",
     "bench:models": "node bench/models.ts",

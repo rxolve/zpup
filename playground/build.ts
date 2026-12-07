@@ -6,13 +6,16 @@
  *   style.css
  *   *.js           the page's modules, compiled from playground/src
  *   lib/*.js       the library, copied from dist/ (run `pnpm build` first)
+ *   lib/inspect/   `@zpup/inspect`, copied from inspect/dist/, for the puzzle
  *   llms.txt
  *   game/          the sprite demo, copied from playground/game as it is
+ *   puzzle/        the view puzzle, with the pup written in
  *
  * The examples are taken from examples/*.ts at build time, so the page
  * always shows the same scenes as the repository.
  *
- * Run with `pnpm playground:build`, which builds the library first.
+ * Run with `pnpm playground:build`, which builds the library and
+ * `@zpup/inspect` first.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -37,6 +40,11 @@ const out = root('playground/dist');
 if (!existsSync(root('dist/index.js'))) {
   throw new Error('dist/ is missing: run `pnpm build` first (or use `pnpm playground:build`).');
 }
+if (!existsSync(root('inspect/dist/index.js'))) {
+  throw new Error(
+    'inspect/dist/ is missing: run `pnpm --dir inspect run build` first (or use `pnpm playground:build`).',
+  );
+}
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(`${out}/lib`, { recursive: true });
@@ -59,6 +67,24 @@ mkdirSync(`${out}/game`);
 for (const file of readdirSync(root('playground/game'))) {
   copyFileSync(root(`playground/game/${file}`), `${out}/game/${file}`);
 }
+
+// The view puzzle, served at puzzle/. Its module is among the page's
+// modules above, and it reads @zpup/inspect from lib/inspect/.
+mkdirSync(`${out}/lib/inspect`);
+for (const file of readdirSync(root('inspect/dist'))) {
+  if (file.endsWith('.js'))
+    copyFileSync(root(`inspect/dist/${file}`), `${out}/lib/inspect/${file}`);
+}
+mkdirSync(`${out}/puzzle`);
+copyFileSync(root('playground/puzzle.css'), `${out}/puzzle/puzzle.css`);
+writeFileSync(
+  `${out}/puzzle/index.html`,
+  readFileSync(root('playground/puzzle.html'), 'utf8').replace(
+    '<script type="application/json" id="level">{}</script>',
+    () =>
+      `<script type="application/json" id="level">${JSON.stringify(pup).replaceAll('<', '\\u003c')}</script>`,
+  ),
+);
 
 const scenes: Record<string, Scene> = { hello, pup, lighthouse };
 const examples: Record<string, string> = {};
