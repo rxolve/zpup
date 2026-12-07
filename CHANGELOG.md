@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.0
 
 A picture changes only where a solid with `shade: false` is sunk into a dot of its color under soft or cel shading.
 
