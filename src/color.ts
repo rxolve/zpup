@@ -5,7 +5,7 @@
  */
 import type { Vec3 } from './math.ts';
 
-interface Rgba {
+export interface Rgba {
   readonly r: number;
   readonly g: number;
   readonly b: number;

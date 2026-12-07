@@ -14,6 +14,7 @@ export {
   scene,
 } from './build.ts';
 export {
+  type BallPlace,
   compileScene,
   type DotItem,
   type DrawItem,

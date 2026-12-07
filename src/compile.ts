@@ -1,7 +1,14 @@
 import { depthOrder } from './depth.ts';
 import { controlPoints, type PathGeometry, type Segment } from './geometry.ts';
 import type { Vec3 } from './math.ts';
-import { compilePieces, depthShapes, type Piece, paintedColor, visiblePieces } from './pieces.ts';
+import {
+  ballPaints,
+  compilePieces,
+  depthShapes,
+  type Piece,
+  paintedColor,
+  visiblePieces,
+} from './pieces.ts';
 import type { SoftKind } from './shading.ts';
 import type { Scene } from './types.ts';
 import { type NormalizedScene, normalizeScene } from './validate.ts';
@@ -50,6 +57,13 @@ export interface PathItem {
   readonly fill: boolean;
   /** How soft shading paints it; renderers use it when the frame's `shading` is `"soft"` or `"cel"`. */
   readonly soft: SoftKind | undefined;
+  /**
+   * Only with soft and cel shading: for a face of a solid with
+   * `shade: false` that is sunk into a dot of its color, that dot's middle
+   * and radius. The face is painted with the dot's gradient, laid where the
+   * dot's is, so that the two match where they overlap.
+   */
+  readonly ball?: BallPlace;
   /** Mean depth of the outline; larger is closer. */
   readonly depth: number;
   readonly nodeId: string | undefined;
@@ -58,6 +72,13 @@ export interface PathItem {
    * Nodes without an id are left out, so it is empty when none has one.
    */
   readonly nodePath: readonly string[];
+}
+
+/** Where a dot is on screen, in pixels. */
+export interface BallPlace {
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
 }
 
 export type DrawItem = DotItem | PathItem;
@@ -90,7 +111,12 @@ export function compileScene(scene: Scene): Frame {
 
 /** {@link compileScene} for a scene that is already validated. */
 export function compileNormalized(s: NormalizedScene, rotate: Vec3 = s.rotate): Frame {
-  const pieces = visiblePieces(compilePieces(s, rotate));
+  const all = compilePieces(s, rotate);
+  const balls = new Map<Piece, Piece>();
+  if (s.shading !== 'flat') {
+    for (const [face, dot] of ballPaints(all)) balls.set(all[face] as Piece, all[dot] as Piece);
+  }
+  const pieces = visiblePieces(all);
   const order = depthOrder(depthShapes(pieces));
   return {
     width: s.width,
@@ -99,15 +125,20 @@ export function compileNormalized(s: NormalizedScene, rotate: Vec3 = s.rotate): 
     title: s.title,
     shading: s.shading,
     outline: s.outline > 0 ? { width: s.outline * s.zoom, color: s.outlineColor } : undefined,
-    items: joinPieces(pieces, order),
+    items: joinPieces(pieces, order, balls),
   };
 }
 
 /**
  * Turns pieces painted in `order` into draw items, joining runs of
- * consecutive pieces of the same shape back into one path.
+ * consecutive pieces of the same shape back into one path. `balls` gives
+ * the faces that take the shading of a dot, with the dot (see `ballPaints`).
  */
-export function joinPieces(pieces: readonly Piece[], order: readonly number[]): DrawItem[] {
+export function joinPieces(
+  pieces: readonly Piece[],
+  order: readonly number[],
+  balls: ReadonlyMap<Piece, Piece> = new Map(),
+): DrawItem[] {
   const runs: number[][] = [];
   for (const i of order) {
     const p = pieces[i] as Piece;
@@ -161,6 +192,7 @@ export function joinPieces(pieces: readonly Piece[], order: readonly number[]): 
       }
       continue;
     }
+    const ball = balls.get(first);
     items.push({
       kind: 'path',
       commands: toCommands(geometry),
@@ -168,6 +200,9 @@ export function joinPieces(pieces: readonly Piece[], order: readonly number[]): 
       stroke: first.stroke,
       fill: first.fill,
       soft: first.soft,
+      ...(ball
+        ? { ball: { x: ball.geometry.start.x, y: ball.geometry.start.y, radius: ball.stroke / 2 } }
+        : {}),
       depth,
       nodeId: first.nodeId,
       nodePath: first.nodePath,

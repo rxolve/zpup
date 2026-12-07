@@ -1,3 +1,4 @@
+import { parseColor, type Rgba } from './color.ts';
 import { type DepthShape, depthOrder } from './depth.ts';
 import {
   controlPoints,
@@ -74,6 +75,8 @@ export interface Piece {
    * dot or a line with `shade: false`. Other dots are recognized by their shape.
    */
   readonly soft: SoftKind | undefined;
+  /** For a face of a solid: painted in the solid's color by `shade: false` (see `SolidFace`). */
+  readonly plain: boolean;
   /**
    * The `backface` option of a flat shape: true (drawn from both sides),
    * false (left out while turned away) or the color of its back. Always true
@@ -198,6 +201,7 @@ export function compilePieces(s: NormalizedScene, rotate: Vec3 = s.rotate): Piec
             surface: undefined,
             viewDependent: false,
             soft: shade ? undefined : 'none',
+            plain: false,
             backface,
             normal,
             front,
@@ -230,6 +234,7 @@ export function compilePieces(s: NormalizedScene, rotate: Vec3 = s.rotate): Piec
           surface: face.surface,
           viewDependent: face.viewDependent,
           soft: face.soft,
+          plain: face.plain,
           backface: face.wall ? face.wall.inside : true,
           normal: face.wall?.normal,
           front: face.wall ? facesViewer(face.wall.normal) : true,
@@ -253,6 +258,74 @@ const LOCAL_Z: Vec3 = { x: 0, y: 0, z: 1 };
  */
 export function visiblePieces(pieces: readonly Piece[]): Piece[] {
   return pieces.filter((p) => !p.backfacing && !p.culled);
+}
+
+/**
+ * The faces that soft and cel shading paint with the gradient of a ball:
+ * for each, by index in `pieces`, the dot it takes the gradient from.
+ *
+ * A solid with `shade: false` in the color of a ball it is sunk into is one
+ * color in a flat picture, and its seam with the ball cannot be seen. With
+ * soft shading the ball is a gradient and the solid stays one tone, so its
+ * outline shows on the ball, and so does any part of it inside the ball
+ * that the painter's order puts on top. Painted with the ball's own
+ * gradient, laid where the ball's is, it matches the ball wherever the two
+ * overlap and goes on into the light and shade of the ball where it sticks out.
+ *
+ * Such a face belongs to a closed solid with `shade: false` and has no color
+ * of its own (see `SolidFace.plain`). The dot is shaded and of the same
+ * color, and a corner of the solid is inside its ball or on it. When several
+ * dots qualify, the one with the most corners of the solid wins, then the
+ * first. The corners are fixed 3D points, so the answer is the same at every
+ * view angle.
+ */
+export function ballPaints(pieces: readonly Piece[]): Map<number, number> {
+  const dots: number[] = [];
+  const corners = new Map<number, Vec3[]>();
+  const plain = new Map<number, number[]>();
+  pieces.forEach((p, i) => {
+    if (p.solid === undefined) {
+      if (p.soft === undefined && p.stroke > 0 && isPoint(p.geometry)) dots.push(i);
+      return;
+    }
+    corners.set(p.solid, [...(corners.get(p.solid) ?? []), ...p.points]);
+    if (p.plain) plain.set(p.solid, [...(plain.get(p.solid) ?? []), i]);
+  });
+  const paints = new Map<number, number>();
+  for (const [solid, faces] of plain) {
+    const color = parseColor((pieces[faces[0] as number] as Piece).color);
+    if (!color) continue;
+    let best: number | undefined;
+    let most = 0;
+    for (const d of dots) {
+      const dot = pieces[d] as Piece;
+      if (!sameColor(parseColor(dot.color), color)) continue;
+      const center = dot.geometry.start;
+      const reach = dot.stroke / 2 + ON_BALL;
+      const inside = (corners.get(solid) ?? []).filter(
+        (q) => Math.hypot(q.x - center.x, q.y - center.y, q.z - center.z) <= reach,
+      ).length;
+      if (inside > most) {
+        best = d;
+        most = inside;
+      }
+    }
+    if (best !== undefined) for (const f of faces) paints.set(f, best);
+  }
+  return paints;
+}
+
+/** How far outside a ball, in pixels, a corner still counts as on it: rounding only. */
+const ON_BALL = 1e-6;
+
+/** Whether an outline is a single point, as a dot's is. */
+function isPoint(g: PathGeometry): boolean {
+  const s = g.start;
+  return controlPoints(g).every((q) => q.x === s.x && q.y === s.y && q.z === s.z);
+}
+
+function sameColor(a: Rgba | undefined, b: Rgba): boolean {
+  return a !== undefined && a.r === b.r && a.g === b.g && a.b === b.b && a.a === b.a;
 }
 
 /** The input the depth sorter needs for each piece, in the same order. */

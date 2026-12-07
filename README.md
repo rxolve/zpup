@@ -181,7 +181,7 @@ The light belongs to the picture, not to the scene: it stays in the upper left w
 
 A line is a tube however thin it is, and a tube is the line stroked seven times. On the bars of a window or the whiskers of a cat that shows as nothing but a larger file. `shade: false` on a dot, a path or a flat shape keeps it in its one color, as one element: a house with four such lines went from 7.8 KB to 5.1 KB and looked the same.
 
-Shapes of the same color that cut into each other look like one shape when flat. With soft shading each has its own highlight, so the seam shows, and in a turning picture the moment one passes in front of the other shows too. Keep such shapes just touching, or leave the shading flat.
+Shapes of the same color that cut into each other look like one shape when flat. With soft shading each has its own highlight, so the seam shows, and in a turning picture the moment one passes in front of the other shows too. Keep such shapes just touching, or leave the shading flat. A solid with `shade: false` sunk into a `dot` of its color, such as an ear in a head, is painted with the dot's own gradient, laid where the dot's is, so the two match where they overlap.
 
 ### Cel shading and an outline
 

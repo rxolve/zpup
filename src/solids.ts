@@ -124,6 +124,12 @@ export interface SolidFace {
   /** For a round surface: how soft shading paints it. */
   readonly soft: SoftKind | undefined;
   /**
+   * Painted in the solid's color as it is, by `shade: false`, on a solid
+   * that is closed: no color of its own, and not the inside. Such a face can
+   * take the shading of a ball it enters (see `ballPaints`).
+   */
+  readonly plain: boolean;
+  /**
    * For a flat face of an open solid, which is seen from both sides: its
    * outward normal in screen space (any length) and the color of its inner
    * side. It shows the inner side, and is painted before the faces that show
@@ -161,6 +167,7 @@ export function solidFaces(s: NormalizedSolid, world: Matrix, model: Matrix): So
         surface: undefined,
         viewDependent: false,
         soft: undefined,
+        plain: !open && !s.shade && s.faces[name] === undefined,
         wall: open
           ? {
               normal: transformNormal(world, normal),
@@ -197,6 +204,7 @@ export function solidFaces(s: NormalizedSolid, world: Matrix, model: Matrix): So
         },
         viewDependent,
         soft: undefined,
+        plain: false,
         wall: undefined,
       },
     ];
@@ -222,6 +230,7 @@ export function solidFaces(s: NormalizedSolid, world: Matrix, model: Matrix): So
     viewDependent: true,
     // The local z axis on screen: the axis of a cylinder or cone.
     soft: s.kind === 'hemisphere' ? 'ball' : sideKind({ x: world[2], y: world[5], z: world[8] }),
+    plain: !open && !s.shade,
     wall: undefined,
   });
   const r = s.diameter / 2;
@@ -376,6 +385,8 @@ export function solidFaces(s: NormalizedSolid, world: Matrix, model: Matrix): So
           surface: back && { kind: s.kind, radius: 1, length: 0, tipRadius: 0, inverse: back },
           viewDependent: true,
           soft: 'ball',
+          // It is a ball itself, shaded as one.
+          plain: false,
           wall: undefined,
         },
       ];
