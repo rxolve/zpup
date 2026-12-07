@@ -13,6 +13,7 @@
  */
 import { compileScene, type Frame, type Node, type Scene } from '@zpup/core';
 import { compareFrames } from '@zpup/inspect';
+import { wrapDegrees } from './view.ts';
 
 /** A view: the scene's `rotate.x` (tilt) and `rotate.y` (turn), in degrees. */
 export interface Turn {
@@ -302,4 +303,79 @@ export function likeness(target: Frame, cell = 1): (frame: Frame) => number {
     if (covered === 0) return 1;
     return Math.max(0, 1 - compareFrames(target, frame, { cell }).area / covered);
   };
+}
+
+/**
+ * How far the shapes of a frame reach past a line `margin` pixels inside its
+ * edges, in pixels: 0 when every shape is inside it. A curve is measured by
+ * its control points, which it stays within, so it may count a little more
+ * than is drawn.
+ */
+export function overflow(frame: Frame, margin = 0): number {
+  const around = frame.outline?.width ?? 0;
+  let most = 0;
+  const reach = (x: number, y: number, radius: number) => {
+    const r = radius + around;
+    most = Math.max(
+      most,
+      margin - (x - r),
+      margin - (y - r),
+      x + r - (frame.width - margin),
+      y + r - (frame.height - margin),
+    );
+  };
+  for (const item of frame.items) {
+    if (item.kind === 'dot') {
+      reach(item.x, item.y, item.radius);
+      continue;
+    }
+    for (const c of item.commands) {
+      if (c.op === 'Z') continue;
+      reach(c.x, c.y, item.stroke / 2);
+      if (c.op === 'C') {
+        reach(c.x1, c.y1, item.stroke / 2);
+        reach(c.x2, c.y2, item.stroke / 2);
+      }
+    }
+  }
+  return most;
+}
+
+/** The space kept between the parts and the edges of the stage at the start, in pixels. */
+export const START_MARGIN = 8;
+
+/** The most of the picture a start view should show, as a likeness. */
+const START_LIKENESS = 0.05;
+
+/**
+ * A view to start a level from, well away from the answer. The first view
+ * tried that shows every part inside {@link START_MARGIN} and little of the
+ * picture is taken. Failing that, of the views with every part inside, the
+ * one that shows least of the picture, and failing that, the one whose parts
+ * reach least past the edges.
+ */
+export function startView(
+  level: Level,
+  measure: (frame: Frame) => number,
+  random: Random,
+  tries = 40,
+): Turn {
+  const { spec } = level;
+  const a = spec.answer;
+  let best: { view: Turn; over: number; like: number } | undefined;
+  for (let t = 0; t < tries; t++) {
+    const side = random() < 0.5 ? -1 : 1;
+    const view = {
+      x: Math.max(-60, Math.min(60, a.x + side * (15 + random() * 25))),
+      y: wrapDegrees(a.y + (random() < 0.5 ? -1 : 1) * (60 + random() * 70)),
+    };
+    const frame = compileScene(levelScene(spec, level.offsets, view));
+    const over = overflow(frame, START_MARGIN);
+    const like = measure(frame);
+    if (over === 0 && like <= START_LIKENESS) return view;
+    if (!best || over < best.over || (over === best.over && like < best.like)) {
+      best = { view, over, like };
+    }
+  }
+  return best?.view ?? a;
 }

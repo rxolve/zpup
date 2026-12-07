@@ -5,12 +5,15 @@ import {
   levelScene,
   likeness,
   makeLevel,
+  overflow,
   partDepths,
+  START_MARGIN,
   seeded,
+  startView,
   viewAxis,
 } from '../playground/src/puzzle-level.ts';
 import { PUP } from '../playground/src/puzzle-levels.ts';
-import { compileScene, type Scene } from '../src/index.ts';
+import { compileScene, type DotItem, type Frame, type Scene } from '../src/index.ts';
 
 const spec = { ...PUP, scene: pup };
 
@@ -88,5 +91,73 @@ describe('playground: view puzzle', () => {
     const like = likeness(finished);
     expect(like(finished)).toBe(1);
     expect(like({ ...finished, items: [] })).toBe(0);
+  });
+
+  it('measures how far shapes reach past the edges', () => {
+    const dot = (x: number, radius: number): DotItem => ({
+      kind: 'dot',
+      x,
+      y: 50,
+      radius,
+      color: '#000',
+      soft: undefined,
+      depth: 0,
+      nodeId: undefined,
+      nodePath: [],
+    });
+    const frame: Frame = {
+      width: 100,
+      height: 100,
+      background: undefined,
+      title: undefined,
+      shading: 'flat',
+      outline: undefined,
+      items: [dot(50, 10)],
+    };
+    expect(overflow(frame)).toBe(0);
+    expect(overflow(frame, 45)).toBe(5);
+    expect(overflow({ ...frame, items: [dot(95, 10)] })).toBe(5);
+    expect(overflow({ ...frame, items: [dot(95, 10)], outline: { width: 2, color: '#000' } })).toBe(
+      7,
+    );
+    // A curve is measured by its control points.
+    const curve: Frame = {
+      ...frame,
+      items: [
+        {
+          kind: 'path',
+          commands: [
+            { op: 'M', x: 40, y: 50 },
+            { op: 'C', x1: 40, y1: -10, x2: 60, y2: 50, x: 60, y: 50 },
+          ],
+          color: '#000',
+          stroke: 4,
+          fill: false,
+          soft: undefined,
+          depth: 0,
+          nodeId: undefined,
+          nodePath: [],
+        },
+      ],
+    };
+    expect(overflow(curve)).toBe(12);
+  });
+
+  it('starts with every piece on the stage and little of the picture', () => {
+    // The stage as the page draws it.
+    const page = {
+      ...PUP,
+      scene: { ...pup, width: 420, height: 420, zoom: (pup.zoom ?? 1) * 0.88 },
+    };
+    // The last is a level with an ear far out, which few views show whole.
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 25 * 7919]) {
+      const random = seeded(seed);
+      const level = makeLevel(page, random);
+      const like = likeness(compileScene(levelScene(page, level.offsets, page.answer)), 3);
+      const view = startView(level, like, random);
+      const frame = compileScene(levelScene(page, level.offsets, view));
+      expect(overflow(frame, START_MARGIN)).toBe(0);
+      expect(like(frame)).toBeLessThan(0.4);
+    }
   });
 });
